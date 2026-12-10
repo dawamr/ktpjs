@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Task 6 (plan 2026-12-10-phase3-integration): production-SDK browser/Worker
+     integration test page. No dependencies, no CDN, no network beyond
+     127.0.0.1. Server: packages/js/test/browser/browser-server.mjs. Results
+     are POSTed to /report and rendered below. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTP SDK browser/Worker probes</title>
+<style>
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 2rem; max-width: 70rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #bbb; padding: 4px 8px; text-align: left; vertical-align: top; }
+  td.status { font-weight: 700; white-space: nowrap; }
+  .PASS { color: #0a7d22; } .FAIL, .ERROR, .TIMEOUT { color: #b00020; }
+  pre { background: #f4f4f4; padding: 8px; overflow-x: auto; max-height: 24em; }
+  #progress { font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>KTP SDK: browser / Web Worker probes (production build)</h1>
+<p id="env">collecting environment...</p>
+<p id="progress">idle</p>
+<table id="results"><thead><tr><th>probe</th><th>status</th><th>elapsed ms</th><th>report / error</th></tr></thead><tbody></tbody></table>
+<pre id="log"></pre>
+<script type="module" src="browser-worker.mjs"></script>
+</body>
+</html>

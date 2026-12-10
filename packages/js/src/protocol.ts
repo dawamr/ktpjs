@@ -14,7 +14,15 @@ import type { KtpResult } from './types';
  */
 export type WorkerInboundMessage =
   | { type: 'init' }
-  | { type: 'recognize'; id: number; buffer: ArrayBuffer }
+  | {
+      type: 'recognize';
+      id: number;
+      buffer: ArrayBuffer;
+      /** Pixel width of the raw RGBA buffer; present when the buffer is pixels. */
+      width?: number;
+      /** Pixel height of the raw RGBA buffer; present when the buffer is pixels. */
+      height?: number;
+    }
   | { type: 'cancel'; id: number }
   | { type: 'dispose' };
 
@@ -47,7 +55,13 @@ export function parseWorkerInbound(data: unknown): WorkerInboundMessage {
       if (typeof data.id !== 'number' || !(data.buffer instanceof ArrayBuffer)) {
         throw new Error('protocol: recognize message needs id and buffer');
       }
-      return { type: 'recognize', id: data.id, buffer: data.buffer };
+      return {
+        type: 'recognize',
+        id: data.id,
+        buffer: data.buffer,
+        ...(typeof data.width === 'number' ? { width: data.width } : {}),
+        ...(typeof data.height === 'number' ? { height: data.height } : {}),
+      };
     }
     case 'cancel':
       if (typeof data.id !== 'number') throw new Error('protocol: cancel message needs id');

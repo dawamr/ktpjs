@@ -88,6 +88,15 @@ test-wasm-spike:
 # dist/spike on 127.0.0.1 with Node built-ins, drives an already-installed
 # Chrome/Chromium headless shell (no new dependency; SPIKE_BROWSER_BIN to
 # override), waits for the page's JSON results, exits nonzero on failure.
+.PHONY: test-wasm-browser-core
+# Task 6: browser/Worker integration test for the PRODUCTION SDK. Builds both
+# artifacts (dist/wasm/ktp-core.wasm + packages/js/dist via build-js), serves
+# them on 127.0.0.1 with Node built-ins, and drives an already-installed
+# Chrome/Chromium headless shell (KTP_BROWSER_BIN to override; otherwise found
+# in the Playwright cache) through the SDK probes.
+test-wasm-browser-core: build-wasm build-js
+	mkdir -p dist/browser-core
+	$(NODE) packages/js/test/browser/browser-run.mjs
 .PHONY: test-wasm-browser
 test-wasm-browser:
 	mkdir -p dist/spike

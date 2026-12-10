@@ -67,6 +67,36 @@ const controllers = new Map<number, AbortController>();
 function postError(id: number, code: string, message: string): void {
   workerSelf.postMessage({ type: 'error', id, error: { code, message } });
 }
+/**
+ * The main thread sends raw RGBA pixels (ImageData) with their dimensions;
+ * the Go core's `__ktpRecognize` accepts an encoded PNG/JPEG stream
+ * (image.Decode), so re-encode the pixels to PNG here. A buffer without
+ * dimensions is assumed to already be an encoded image and is passed
+ * through unchanged.
+ */
+async function toEncodedImage(
+  buffer: ArrayBuffer,
+  width?: number,
+  height?: number,
+): Promise<Uint8Array> {
+  const raw = new Uint8Array(buffer);
+  if (typeof width !== 'number' || typeof height !== 'number' || width <= 0 || height <= 0) {
+    return raw;
+  }
+  if (raw.byteLength !== width * height * 4) {
+    throw new Error(
+      `worker: RGBA buffer size ${raw.byteLength} does not match ${width}x${height}x4`,
+    );
+  }
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('worker: OffscreenCanvas has no 2d context');
+  }
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(buffer), width, height), 0, 0);
+  const blob = await canvas.convertToBlob({ type: 'image/png' });
+  return new Uint8Array(await blob.arrayBuffer());
+}
 
 async function init(): Promise<void> {
   let config: WorkerConfig;
@@ -127,7 +157,12 @@ async function init(): Promise<void> {
   }
 }
 
-async function recognize(id: number, buffer: ArrayBuffer): Promise<void> {
+async function recognize(
+  id: number,
+  buffer: ArrayBuffer,
+  width?: number,
+  height?: number,
+): Promise<void> {
   if (!initialized || !go) {
     postError(id, 'INIT', 'worker: not initialized');
     return;
@@ -143,7 +178,8 @@ async function recognize(id: number, buffer: ArrayBuffer): Promise<void> {
       postError(id, 'INIT', 'worker: wasm core did not expose __ktpRecognize');
       return;
     }
-    const text = await ktpRecognize(new Uint8Array(buffer));
+    const bytes = await toEncodedImage(buffer, width, height);
+    const text = await ktpRecognize(bytes);
     const result = JSON.parse(text) as KtpResult;
     if (controller.signal.aborted) return; // abandoned by cancel (rule 6)
     workerSelf.postMessage({ type: 'result', id, result });
@@ -172,7 +208,7 @@ workerSelf.onmessage = (event: MessageEvent) => {
       }
       break;
     case 'recognize':
-      void recognize(message.id, message.buffer);
+      void recognize(message.id, message.buffer, message.width, message.height);
       break;
     case 'cancel':
       controllers.get(message.id)?.abort(); // abandon semantics: the Go call is not interrupted

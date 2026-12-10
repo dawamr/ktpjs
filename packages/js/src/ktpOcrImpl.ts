@@ -160,7 +160,10 @@ export class KtpOcrImpl implements KtpOcr {
       signal?.addEventListener('abort', onAbort, { once: true });
       this.pending.set(id, { resolve, reject, settled: false, cleanup });
       const buffer = imageData.data.buffer;
-      this.worker?.postMessage({ type: 'recognize', id, buffer }, [buffer]);
+      this.worker?.postMessage(
+        { type: 'recognize', id, buffer, width: imageData.width, height: imageData.height },
+        [buffer],
+      );
     });
   }
 
