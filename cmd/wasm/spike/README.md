@@ -133,3 +133,12 @@ Observation: Go's wasm memory grows once for the working set (75 MiB → 264 MiB
 ### Task 5 conclusions (owner-review evidence, not a decision)
 
 Typed-array copies via `js.CopyBytesToJS`/`js.CopyBytesToGo` are byte-for-byte correct at all probe sizes and ~2 orders of magnitude cheaper per MiB than element-wise conversion. Fixed call overhead is tens of microseconds. 25 repeated large calls show no Go-side growth and full verification; Go's wasm memory never shrinks after large tensors within a process lifetime. Largest measured gap to production: these are synthetic tensors and a fake runner on Node; no browser, no real model, no real KTP input, no extrapolation made.
+
+## Task 6 — Optional browser/Worker smoke test: NOT RUN (2026-12-10)
+
+No suitable installed browser automation path was available without adding a dependency, which the plan forbids. **No browser evidence exists.** All evidence in this README is Node-only (Node `worker_threads` is not a browser Web Worker). Nothing here is generalized to a browser matrix; the ADR-0001 addendum records the browser Worker analog as INCONCLUSIVE.
+
+## Task 7 — ADR-0001 evidence addendum, classification, stop gate (2026-12-10)
+
+The evidence table, per-item PASS/FAIL/INCONCLUSIVE results, production-adapter design rules, recommendation (**B, conditional, pending owner review**), unmeasured revisit criteria (browser behavior, real ONNX runtime latency), and the stop statement are recorded in the addendum to `docs/adr/0001-go-onnx-integration-and-pipeline-ownership.md`. ADR status remains **Proposed** until the owner reviews. This spike did not freeze any `Detector`/`Recognizer` signature or Tensor contract.
+Proof run for the stop gate: `node scripts/check-docs.mjs`, `go vet ./...`, `go test ./...`, `make ci` — all exit 0. No commit made by this task; the coordinator commits path-scoped. No production integration code exists; starting it requires owner review of the ADR addendum.

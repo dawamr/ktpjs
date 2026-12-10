@@ -2,7 +2,7 @@
 
 Outstanding items carried from spec §12. Resolve with the named evidence or review before the relevant implementation is committed.
 
-1. **Exact `Detector`/`Recognizer` signatures and tensor type** — **spike** after the Phase 3 async-bridge spike and benchmark. Keep the placeholder contracts unstable until then.
+1. **Exact `Detector`/`Recognizer` signatures and tensor type** — **spike completed** (2026-12-10): the Phase 3 async-bridge spike implemented the existing `Detect`/`Recognize` signatures unchanged across the Go↔JS bridge, so the current shapes are implementable under approach B; they remain **unfrozen** pending owner review of the ADR-0001 addendum and the first real benchmark. Keep the placeholder contracts unstable until then.
 2. **WASM size and cold-start budgets; target browsers/devices (minimum browser matrix)** — **measure-first** on target devices; establish budgets and minimum versions from the first benchmark.
 3. **Which models, their licenses, and whether KTP-specific preprocessing suffices** — **owner-needed** model and license sign-off; evaluate preprocessing with authorized data before integration.
 4. **Authorized/synthetic test data source for accuracy fixtures** — **owner-needed** source and authorization; only synthetic or explicitly authorized data may be used.

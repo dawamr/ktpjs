@@ -27,7 +27,10 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
   ```
 
   Exact signatures, tensor shape and batching are Phase 1 contracts and may
-  change before implementation exists (ADR-0001, once written). Pre/post
+  change before implementation exists (ADR-0001). The Phase 3 async-bridge
+  spike (2026-12-10) confirmed the current shapes are implementable across
+  the Go↔JS bridge (Node-only evidence; ADR-0001 addendum); they stay
+  unfrozen pending owner review and the first benchmark. Pre/post
   processing stays in Go; only the neural forward pass crosses the boundary.
 - **Browser/WASM adapter** (`cmd/wasm`, build tag `js && wasm`): the only
   place `syscall/js` appears. One Promise-returning entry point to JS;

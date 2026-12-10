@@ -8,17 +8,17 @@ already-recognized text lines; nothing in this repo reads text from an image.
 
 ## Stages
 
-| #   | Stage                                                                  | Package                                | Phase | Status                   |
-| --- | ---------------------------------------------------------------------- | -------------------------------------- | ----- | ------------------------ |
-| 1   | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image`                       | 2     | implemented (primitives) |
-| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | not yet implemented      |
-| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | not yet implemented      |
-| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | not yet implemented      |
-| 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | implemented (text lines) |
-| 6   | Validation (NIK structure, dates, region codes)                        | `internal/validation`                  | 2     | implemented (structural) |
-| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | interfaces only          |
-| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | stub only                |
-| 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | not yet implemented      |
+| #   | Stage                                                                  | Package                                | Phase | Status                                                                                |
+| --- | ---------------------------------------------------------------------- | -------------------------------------- | ----- | ------------------------------------------------------------------------------------- |
+| 1   | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image`                       | 2     | implemented (primitives)                                                              |
+| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | not yet implemented                                                                   |
+| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | not yet implemented                                                                   |
+| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | not yet implemented                                                                   |
+| 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | implemented (text lines)                                                              |
+| 6   | Validation (NIK structure, dates, region codes)                        | `internal/validation`                  | 2     | implemented (structural)                                                              |
+| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | interfaces only                                                                       |
+| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | stub only; async-bridge spike done (ADR-0001 addendum), production bridge not started |
+| 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | not yet implemented                                                                   |
 
 ## What is implemented now (Phase 2)
 
