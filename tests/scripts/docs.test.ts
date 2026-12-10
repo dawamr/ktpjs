@@ -1,7 +1,7 @@
 // Task 8 step 1: failing tests for check-docs and the documentation set.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +47,32 @@ describe('checkDocs', () => {
 
   it('reports no problems on the real repo', () => {
     expect(checkDocs(root)).toEqual([]);
+  });
+});
+
+describe('Task 10 documentation content', () => {
+  it('lists all eight open decisions, §12a environment defaults, and Phases 2–5', () => {
+    const decisions = readFileSync(join(root, 'docs', 'OPEN-DECISIONS.md'), 'utf8');
+    const roadmap = readFileSync(join(root, 'docs', 'ROADMAP.md'), 'utf8');
+
+    for (const item of [
+      'Detector',
+      'WASM size',
+      'models',
+      'test data',
+      'Package scope',
+      'Source control',
+      'ORT Web',
+      'License',
+    ]) {
+      expect(decisions).toContain(item);
+    }
+    for (const item of ['Chrome', 'measure-first', 'single-threaded WASM', 'Node 26']) {
+      expect(decisions).toContain(item);
+    }
+    for (const phase of [2, 3, 4, 5]) {
+      expect(roadmap).toMatch(new RegExp(`Phase ${phase}\\b`));
+    }
   });
 });
 
@@ -118,7 +144,9 @@ describe('ADR checks', () => {
   });
 
   it('ADR-0004 lists every warning code from tests/contract/warning-codes.json', () => {
-    const codes = JSON.parse(readFileSync(join(root, 'tests', 'contract', 'warning-codes.json'), 'utf8'));
+    const codes = JSON.parse(
+      readFileSync(join(root, 'tests', 'contract', 'warning-codes.json'), 'utf8'),
+    );
     const files = readdirSync(join(root, 'docs', 'adr')).filter((f) => f.startsWith('0004'));
     const text = readFileSync(join(root, 'docs', 'adr', files[0]), 'utf8');
     for (const code of codes) {

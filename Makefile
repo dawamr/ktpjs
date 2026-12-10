@@ -19,6 +19,9 @@ $(GOLANGCI_LINT) $(GOVULNCHECK):
 .PHONY: tools
 tools: $(GOLANGCI_LINT) $(GOVULNCHECK)
 
+.PHONY: ci
+ci: check lint test build
+
 .PHONY: check
 check:
 	$(NODE) scripts/check-pins.mjs
