@@ -73,23 +73,15 @@ func runScenario(scenario string) spikeResult {
 	return res
 }
 
-func equalFloat32(a, b []float32) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 func main() {
 	scenario := js.Global().Get("__ktpSpikeScenario").String()
 	report := js.Global().Get("__ktpSpikeReport")
 	if report.Type() != js.TypeFunction {
 		panic(errors.New("spike: __ktpSpikeReport not installed by runner"))
+	}
+	if payload, ok := runBridgeScenario(scenario); ok {
+		report.Invoke(js.ValueOf(payload))
+		return
 	}
 	res := runScenario(scenario)
 	payload := map[string]any{
