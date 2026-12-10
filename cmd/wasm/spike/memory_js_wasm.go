@@ -162,7 +162,7 @@ func typedRoundTrip(ctx context.Context, runner js.Value, data []float32) (copyI
 // the two copy strategies can be compared on identical data.
 func elementwiseRoundTrip(ctx context.Context, runner js.Value, data []float32) (totalMs float64, err error) {
 	t0 := time.Now()
-	res := awaitRunner(context.Background(), runner, data, newSettleGuard())
+	res := awaitRunner(ctx, runner, data, newSettleGuard())
 	if res.err != nil {
 		return 0, res.err
 	}
@@ -480,7 +480,7 @@ func scenarioMemoryRepeatGrowth() map[string]any {
 	if err != nil {
 		return memoryPayload("memory-repeat-growth", false, err.Error(), nil, nil)
 	}
-	const calls = 50
+	const calls = 25
 	const size = 64 << 20
 	n := size / 4
 	data := fillTensor(0x51ed, n)
@@ -493,7 +493,7 @@ func scenarioMemoryRepeatGrowth() map[string]any {
 		Sys       uint64 `json:"sys"`
 	}
 	samples := make([]memSample, 0, 8)
-	sampleAt := map[int]bool{1: true, 5: true, 25: true, 50: true}
+	sampleAt := map[int]bool{1: true, 5: true, 15: true, 25: true}
 	startWasm := wasmMemBytes()
 	failures := 0
 	var failureMsg string

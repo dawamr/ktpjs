@@ -1,4 +1,4 @@
-// THROWAWAY Phase 3 spike harness (plan Tasks 1-3). Node-only test driver for
+// THROWAWAY Phase 3 spike harness (plan Tasks 1-5). Node-only test driver for
 // the Go wasm spike; not part of the SDK. Contract tests: runner.test.mjs.
 // Usage: node runner.mjs <ktp-spike.wasm> <wasm_exec.js> [--scenario S] [--timeout MS]
 // Scenarios: success | js-reject | go-fail | hang

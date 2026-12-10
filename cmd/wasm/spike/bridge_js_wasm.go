@@ -57,8 +57,6 @@ type bridgeCall struct {
 	timedOut bool
 }
 
-var errBridgeAbandoned = errors.New("bridge: call abandoned after timeout (JS promise left pending)")
-
 // awaitRunner invokes the fake JS runner with input, attaches exactly one
 // onOK/onErr callback pair, parks the calling goroutine on a buffered channel
 // (never the JS event-loop goroutine) and waits for settlement, ctx
@@ -182,44 +180,6 @@ func equalFloat32(a, b []float32) bool {
 		}
 	}
 	return true
-}
-
-func bridgePayload(scenario string, ok bool, errMsg string, out []float32, counts map[string]int, detail map[string]any) map[string]any {
-	payload := map[string]any{
-		"scenario": scenario,
-		"ok":       ok,
-		"error":    errMsg,
-	}
-	if out != nil {
-		outJS := make([]interface{}, len(out))
-		for i, v := range out {
-			outJS[i] = v
-		}
-		payload["output"] = outJS
-	}
-	if len(counts) > 0 {
-		countsJS := make(map[string]any, len(counts))
-		for k, v := range counts {
-			countsJS[k] = v
-		}
-		payload["counts"] = countsJS
-	}
-	if len(detail) > 0 {
-		detailJS := make(map[string]any, len(detail))
-		for k, v := range detail {
-			if fs, ok := v.([]float32); ok {
-				outJS := make([]interface{}, len(fs))
-				for i, f := range fs {
-					outJS[i] = f
-				}
-				detailJS[k] = outJS
-				continue
-			}
-			detailJS[k] = v
-		}
-		payload["detail"] = detailJS
-	}
-	return payload
 }
 
 // runBridgeScenario executes a Task 2 probe and reports whether the scenario

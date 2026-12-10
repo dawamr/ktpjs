@@ -51,7 +51,7 @@ func TestAccountingVerdictRejectsGrowth(t *testing.T) {
 func TestAccountingVerdictAcceptsCleanAccounting(t *testing.T) {
 	ok, msg := accountingVerdict(16, 16, 12, 13, 2)
 	if !ok || msg != "" {
-		t.Fatalf("ok=%q msg=%q, want clean pass", ok, msg)
+		t.Fatalf("ok=%v msg=%q, want clean pass", ok, msg)
 	}
 }
 

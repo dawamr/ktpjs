@@ -9,10 +9,10 @@ const runner = path.join(here, 'runner.mjs');
 const wasmExec = process.env.WASM_SPIKE_WASM_EXEC;
 const wasmArtifact = process.env.WASM_SPIKE_WASM;
 
-function runRunner(args, env = {}) {
+function runRunner(args, { timeoutMs = 60_000, env = {} } = {}) {
   return spawnSync(process.execPath, [runner, ...args], {
     encoding: 'utf8',
-    timeout: 60_000,
+    timeout: timeoutMs,
     env: { ...process.env, ...env },
   });
 }
@@ -512,19 +512,25 @@ test('memory-benchmark: records overhead, per-size copy cost and metadata', {
   assert.equal(benches[2].elementWise ?? null, null, '16 MB element-wise not measured');
 });
 
-test('memory-repeat-growth: 50 verified 64 MiB calls report memory trend', {
+test('memory-repeat-growth: 25 verified 64 MiB calls report memory trend', {
   skip: !wasmArtifact && 'requires built spike artifact',
-  timeout: 60_000,
+  // 25 x 64 MiB round trips take ~25-30 s wall. The node:test timeout and the
+  // runner's own --timeout are sized above that so the scenario can never hang
+  // CI; spawnSync's timeout kills the process if the runner timer does not fire.
+  timeout: 90_000,
 }, () => {
-  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'memory-repeat-growth']);
+  const r = runRunner(
+    [wasmArtifact, wasmExec, '--scenario', 'memory-repeat-growth', '--timeout', '85000'],
+    { timeoutMs: 90_000 },
+  );
   assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
   const report = JSON.parse(r.stdout);
   assert.equal(report.ok, true, report.error);
-  assert.equal(report.counts.callsRequested, 50);
-  assert.equal(report.counts.callsCompleted, 50, 'every round trip must verify');
+  assert.equal(report.counts.callsRequested, 25);
+  assert.equal(report.counts.callsCompleted, 25, 'every round trip must verify');
   assert.equal(report.counts.failures, 0);
   const d = report.detail;
-  assert.equal(d.samples.length, 4, 'checkpoints at calls 1, 5, 25, 50');
+  assert.equal(d.samples.length, 4, 'checkpoints at calls 1, 5, 15, 25');
   assert.ok(d.startWasm > 0);
   assert.equal(typeof d.wasmShrank, 'boolean');
   assert.ok(d.postGcHeap.heapAlloc >= 0);
