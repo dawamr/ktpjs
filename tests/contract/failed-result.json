@@ -1,0 +1,114 @@
+{
+  "fields": {
+    "agama": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "alamat": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "berlakuHingga": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "jenisKelamin": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "kecamatan": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "kelurahan": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "kewarganegaraan": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "nama": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "nik": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "pekerjaan": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "rtRw": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "statusPerkawinan": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "tanggalLahir": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    },
+    "tempatLahir": {
+      "value": null,
+      "raw": null,
+      "confidence": null,
+      "status": "missing",
+      "warnings": []
+    }
+  },
+  "warnings": [
+    {
+      "code": "NO_DOCUMENT_FOUND",
+      "message": "No document detected in the submitted image."
+    }
+  ],
+  "meta": {
+    "status": "failed",
+    "durationMs": 0,
+    "modelVersion": "unknown",
+    "verification": "unverified"
+  }
+}
