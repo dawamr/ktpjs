@@ -5,6 +5,7 @@ package pipeline
 import (
 	"context"
 	"errors"
+	"math"
 )
 
 // Tensor is an unstable placeholder for the inference data exchange type.
@@ -25,6 +26,9 @@ func (t Tensor) Validate() error {
 	for _, d := range t.Shape {
 		if d <= 0 {
 			return errors.New("tensor: non-positive dimension")
+		}
+		if size > math.MaxInt/d {
+			return errors.New("tensor: shape overflow")
 		}
 		size *= d
 	}

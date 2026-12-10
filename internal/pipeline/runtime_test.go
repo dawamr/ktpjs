@@ -22,6 +22,14 @@ func (fakeRecognizer) Recognize(_ context.Context, in Tensor) (Tensor, error) {
 	return in, nil
 }
 
+func ones(n, v int) []int {
+	s := make([]int, n)
+	for i := range s {
+		s[i] = v
+	}
+	return s
+}
+
 func TestTensorValidate(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -34,6 +42,7 @@ func TestTensorValidate(t *testing.T) {
 		{"empty shape", Tensor{Shape: nil, Data: nil}, true},
 		{"length mismatch", Tensor{Shape: []int{2, 3}, Data: make([]float32, 5)}, true},
 		{"length mismatch too many", Tensor{Shape: []int{2, 3}, Data: make([]float32, 7)}, true},
+		{"shape overflow", Tensor{Shape: ones(64, 2), Data: nil}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
