@@ -10,7 +10,7 @@ export PATH := $(abspath $(BIN)):$(PATH)
 
 .PHONY: help
 help:
-	@echo 'Targets: test lint fmt build build-wasm build-native build-js clean tools'
+	@echo 'Targets: test lint fmt build build-wasm build-native build-js clean distclean tools'
 
 $(GOLANGCI_LINT) $(GOVULNCHECK):
 	./scripts/install-tools.sh
@@ -54,4 +54,11 @@ build-js:
 .PHONY: clean
 clean:
 	rm -rf dist
-	$(GO) clean -cache -testcache 2>/dev/null || true
+	rm -rf packages/js/dist
+	rm -rf coverage
+	rm -rf packages/js/coverage
+	$(GO) clean -testcache 2>/dev/null || true
+
+.PHONY: distclean
+distclean: clean
+	rm -rf $(BIN)
