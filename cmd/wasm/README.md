@@ -60,3 +60,51 @@ __ktpRecognize(pngOrJpegBytes: Uint8Array) -> Promise<string /* ktp.Result JSON 
 The detector's resolved output tensor is validated with `Tensor.Validate()`
 inside `buildTensor` before the adapter passes it to the recognizer
 (`adapter_native_test.go` covers malformed outputs).
+
+## WASM size (Task 7, measured 2026-12-10)
+
+Same machine, same Go toolchain, same command for both binaries:
+
+- Go: `go1.25.1 darwin/arm64` (`go version`)
+- Node (harness only): `v26.13.0` (`node --version`)
+- Command (spike): `GOOS=js GOARCH=wasm go build -o dist/spike/ktp-spike.wasm ./cmd/wasm/spike`
+- Command (production): `GOOS=js GOARCH=wasm go build -o dist/wasm/ktp-core.wasm ./cmd/wasm`
+- Compression command (both): `gzip -9 -c <file> | wc -c`
+
+| Binary               | Raw bytes | gzip -9 bytes |
+| -------------------- | --------- | ------------- |
+| `ktp-spike.wasm`     | 3,721,006 | 1,019,737     |
+| `ktp-core.wasm`      | 4,483,945 | 1,209,593     |
+| delta (whole binary) | +762,939  | +189,856      |
+
+Region note (honest): the delta is a whole-binary number only. The
+production entry adds the pipeline orchestration, image decode, parser,
+validation, adapter and bridge on top of the spike's probe surface, plus Go
+runtime overhead; no byte-level attribution between regions is claimed.
+There is no size budget: ADR-0002 stays measure-first.
+
+## Memory lifecycle checks (Task 7)
+
+`packages/js/test/wasm-integration/memory.test.mjs` is the regression gate
+for ADR-0001 addendum rule 5. It runs 20,500 `__ktpRecognize` calls against
+the production entry in Node (fake runner) and watches the instance's
+linear memory (`instance.exports.mem`), the only leak signal observable
+from Node without production instrumentation:
+
+- 20,500 calls: the wasm heap plateaus (measured: 197 pages flat across
+  every 4,000-call sample); runner call counts stay exact (one detect and
+  one recognize per call); the result contract still holds after the run.
+- Teardown: worker termination (the Phase 3 dispose path) releases the
+  whole instance with its linear memory; a fresh worker serves immediately.
+- Proven leak sensitivity: a scratch build of this adapter with the
+  bridge's `js.Func.Release` calls removed grows 197 -> 512 pages over the
+  same 20,000-call run and fails the test (assertions: total growth <= 8
+  pages, second-half growth <= 4 pages). At fewer than ~10,000 calls a leak
+  of this size hides inside the instance's initial heap reserve, which is
+  why the loop is long.
+
+Retained JS results stay JS-side (spike Task 5 limitation, unchanged): the
+`ktp.Result` JSON handed to JS is a string copy; Go keeps no reference to
+it after the promise resolves. The timeout/abandonment path is covered
+functionally by `timeout-abandon` in `wasm-integration.test.mjs`, not in
+the memory loop (one 5 s runner timeout per abandoned call).
