@@ -12,7 +12,12 @@ code from these projects enters this repository.
 - **Approval:** The project owner confirmed this is their own data and approved it for NIK region checks and for committing to this repository.
 - **Observed:** 2026-12-10. UTF-8 CSV, header exactly `kode,nama`, 98,247 lines including the header (98,246 data rows), 2,167,198 bytes. Codes observed at 2-, 4-, 6-, 8-, and 10-digit lengths; generated NIK region table includes only rows with six ASCII digits.
 - **Provenance/license limits:** No upstream origin or license details beyond the owner's confirmation and approval are asserted; those details remain undocumented. This dataset is separate from the `ktp-kit` reference above and is not claimed to originate from it.
-- **Use:** `scripts/generate-wilayah.go` validates and generates only the compact six-digit code table in `internal/validation/wilayah_data.go`. The full CSV is not embedded in WASM. No network access is used.
+- **Use:** `scripts/generate-wilayah.go` validates and generates only the compact six-digit code table in `internal/validation/wilayah_data.go`. The full CSV is not embedded in WASM. No network access is used. Generation logic is shared by the script and the tests via `internal/wilayahgen`.
+
+## WASM binary size baseline
+
+- **Measured:** 2026-12-10. `GOOS=js GOARCH=wasm go build ./cmd/wasm` produces a 1,781,260-byte raw binary (527,543 bytes gzip), before `cmd/wasm` imports the generated region table (`internal/validation/wilayah_data.go`). A same-day re-verification build measured 1,781,265 bytes raw / 527,532 bytes gzip (`gzip -c` default level); the few-byte drift is from intervening commits, not the table.
+- **Re-measure required:** when `cmd/wasm` starts importing the region table, these numbers must be re-measured and this record updated.
 
 ## ktp-kit
 

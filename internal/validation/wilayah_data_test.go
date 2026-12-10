@@ -7,17 +7,12 @@
 package validation
 
 import (
-	"bytes"
-	"encoding/csv"
-	"errors"
-	"fmt"
-	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
-	"unicode/utf8"
+
+	"ktp-ocr/internal/wilayahgen"
 )
 
 // miniCSV builds a temporary miniature CSV with the real header.
@@ -46,9 +41,9 @@ func TestGenerateWilayahValidHierarchy(t *testing.T) {
 		"120102,Kecamatan G",
 	}, "\n"))
 
-	table, err := generateWilayahFromCSV(path)
+	table, err := wilayahgen.GenerateWilayahFromCSV(path)
 	if err != nil {
-		t.Fatalf("generateWilayahFromCSV: %v", err)
+		t.Fatalf("wilayahgen.GenerateWilayahFromCSV: %v", err)
 	}
 	if len(table) != 2 {
 		t.Fatalf("got %d six-digit codes, want 2", len(table))
@@ -67,7 +62,7 @@ func TestGenerateWilayahMalformedHeader(t *testing.T) {
 	if err := os.WriteFile(path, []byte("kode;nama\n11,Provinsi A\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := generateWilayahFromCSV(path); err == nil {
+	if _, err := wilayahgen.GenerateWilayahFromCSV(path); err == nil {
 		t.Fatal("expected error for malformed header, got nil")
 	}
 }
@@ -77,7 +72,7 @@ func TestGenerateWilayahBadCodeSyntax(t *testing.T) {
 	// sources; a 3/5/7-digit row is an invalid length and must fail.
 	for _, bad := range []string{"11A,Provinsi A", "110,Invalid", "11010,Invalid", "1101010,Invalid"} {
 		path := miniCSV(t, bad)
-		if _, err := generateWilayahFromCSV(path); err == nil {
+		if _, err := wilayahgen.GenerateWilayahFromCSV(path); err == nil {
 			t.Fatalf("expected error for %q row, got nil", bad)
 		}
 	}
@@ -89,7 +84,7 @@ func TestGenerateWilayahDuplicateCode(t *testing.T) {
 		"1101,Kabupaten B",
 		"1101,Kabupaten Dup",
 	}, "\n"))
-	if _, err := generateWilayahFromCSV(path); err == nil {
+	if _, err := wilayahgen.GenerateWilayahFromCSV(path); err == nil {
 		t.Fatal("expected error for duplicate code, got nil")
 	}
 }
@@ -99,7 +94,7 @@ func TestGenerateWilayahMissingParent(t *testing.T) {
 		"11,Provinsi A",
 		"110101,Kecamatan Orphan",
 	}, "\n"))
-	if _, err := generateWilayahFromCSV(path); err == nil {
+	if _, err := wilayahgen.GenerateWilayahFromCSV(path); err == nil {
 		t.Fatal("expected error for missing parent, got nil")
 	}
 }
@@ -109,7 +104,7 @@ func TestGenerateWilayahEmptyName(t *testing.T) {
 		"11,Provinsi A",
 		"1101,",
 	}, "\n"))
-	if _, err := generateWilayahFromCSV(path); err == nil {
+	if _, err := wilayahgen.GenerateWilayahFromCSV(path); err == nil {
 		t.Fatal("expected error for empty name, got nil")
 	}
 }
@@ -124,11 +119,11 @@ func TestGenerateWilayahDeterministic(t *testing.T) {
 		"110101,Kecamatan C",
 	}, "\n")
 	path := miniCSV(t, rows)
-	a, err := generateWilayahFromCSV(path)
+	a, err := wilayahgen.GenerateWilayahFromCSV(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := generateWilayahFromCSV(path)
+	b, err := wilayahgen.GenerateWilayahFromCSV(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,97 +166,44 @@ func TestGeneratedTableSourceEntries(t *testing.T) {
 	}
 }
 
-// TestGeneratedTableCoversSource checks every six-digit code in the approved
-// source CSV is represented in the generated table.
+// TestGeneratedTableCoversSource checks the generated table has exactly the
+// distinct six-digit codes in the approved source CSV. The count is computed
+// independently here with a plain CSV parse, not via the generator, so a
+// generator bug cannot make this test pass vacuously.
 func TestGeneratedTableCoversSource(t *testing.T) {
 	const source = "../../models/wilayah/wilayah.csv"
 	if _, err := os.Stat(source); err != nil {
 		t.Skipf("source CSV not present: %v", err)
 	}
-	codes, err := generateWilayahFromCSV(source)
+	codes, err := wilayahgen.GenerateWilayahFromCSV(source)
 	if err != nil {
 		t.Fatalf("source CSV rejected: %v", err)
 	}
-	if len(codes) != 7873 {
-		t.Logf("note: source yielded %d six-digit codes", len(codes))
+
+	// Independent count: raw CSV parse, no shared generator logic.
+	data, err := os.ReadFile(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	distinct := make(map[string]struct{})
+	for _, row := range strings.Split(strings.TrimPrefix(string(data), "kode,nama\n"), "\n") {
+		if row == "" {
+			continue
+		}
+		code := strings.SplitN(row, ",", 2)[0]
+		if len(code) == 6 {
+			distinct[code] = struct{}{}
+		}
+	}
+	if len(codes) != len(distinct) {
+		t.Fatalf("generator produced %d six-digit codes, CSV has %d distinct", len(codes), len(distinct))
+	}
+	if got := len(regionTable.entries) / 6; got != len(codes) {
+		t.Fatalf("table has %d entries, generator produced %d", got, len(codes))
 	}
 	for _, code := range codes {
 		if !knownRegionCode(code) {
 			t.Fatalf("source code %s missing from generated table", code)
 		}
 	}
-}
-
-// generateWilayahFromCSV parses and validates the source CSV, returning sorted
-// six-digit codes. It mirrors scripts/generate-wilayah.go so tests exercise the
-// same validation as the standalone script.
-func generateWilayahFromCSV(path string) ([]string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	if !utf8.Valid(data) {
-		return nil, errors.New("CSV is not valid UTF-8")
-	}
-	r := csv.NewReader(bytes.NewReader(data))
-	r.FieldsPerRecord = 2
-	header, err := r.Read()
-	if err != nil {
-		return nil, fmt.Errorf("read CSV header: %w", err)
-	}
-	if len(header) != 2 || header[0] != "kode" || header[1] != "nama" {
-		return nil, fmt.Errorf("invalid CSV header %q; want kode,nama", header)
-	}
-
-	codes := make(map[string]struct{})
-	line := 1
-	for {
-		row, readErr := r.Read()
-		if errors.Is(readErr, io.EOF) {
-			break
-		}
-		line++
-		if readErr != nil {
-			return nil, fmt.Errorf("CSV row %d: %w", line, readErr)
-		}
-		code, name := row[0], row[1]
-		if name == "" || strings.TrimSpace(name) == "" {
-			return nil, fmt.Errorf("CSV row %d: empty name", line)
-		}
-		if !validCode(code) {
-			return nil, fmt.Errorf("CSV row %d: invalid code %q", line, code)
-		}
-		if _, exists := codes[code]; exists {
-			return nil, fmt.Errorf("CSV row %d: duplicate code %q", line, code)
-		}
-		codes[code] = struct{}{}
-	}
-
-	for code := range codes {
-		if len(code) == 6 {
-			if _, exists := codes[code[:4]]; !exists {
-				return nil, fmt.Errorf("code %q missing parent %q", code, code[:4])
-			}
-		}
-	}
-	out := make([]string, 0)
-	for code := range codes {
-		if len(code) == 6 {
-			out = append(out, code)
-		}
-	}
-	sort.Strings(out)
-	return out, nil
-}
-
-func validCode(code string) bool {
-	if len(code) != 2 && len(code) != 4 && len(code) != 6 && len(code) != 8 && len(code) != 10 {
-		return false
-	}
-	for i := range code {
-		if code[i] < '0' || code[i] > '9' {
-			return false
-		}
-	}
-	return true
 }
