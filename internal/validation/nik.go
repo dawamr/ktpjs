@@ -12,21 +12,23 @@ import (
 	"ktp-ocr/pkg/ktp"
 )
 
-// Two-digit-year policy: a NIK encodes only the last two digits of the birth
-// year, so the century cannot be inferred structurally. Month and day are
-// checked independent of the century; the only place the year matters is the
-// February 29 leap-day rule. This package reads YY as 20YY (years 2000-2099)
-// because that makes the policy deterministic and keeps every February 29
-// with YY divisible by 4 valid. The resulting BirthDate is a structural
-// comparison value, not evidence of the person's birth year, and is never
-// reported as identity data. Owner review should confirm this policy before
-// behavior is frozen (plan self-review, unresolved decision).
+// Two-digit-year policy (owner decision, resolved 2026-12-10, see
+// docs/OPEN-DECISIONS.md item 9): a NIK encodes only the last two digits of
+// the birth year, so both century readings, 19YY and 20YY, are accepted.
+// Month and day checks are independent of the century; February 29 is valid
+// when either reading is a leap year. The consistency check against
+// tanggalLahir emits NIK_DOB_MISMATCH only when the day, month, or year
+// matches neither 19YY nor 20YY. BirthDate keeps the canonical 20YY reading
+// as a deterministic structural comparison value; it is never evidence of
+// the person's birth year and is never reported as identity data. No field
+// value is ever altered.
 const yearBase = 2000
 
 // NIKDetails is the structural content of one structurally valid NIK.
-// BirthDate carries the documented 20YY policy year; Gender is the canonical
-// vocabulary value ("LAKI-LAKI" or "PEREMPUAN"). All fields are populated
-// only when ValidateNIK returns no warnings.
+// BirthDate carries the canonical 20YY policy year under the both-centuries
+// owner decision; Gender is the canonical vocabulary value ("LAKI-LAKI" or
+// "PEREMPUAN"). All fields are populated only when ValidateNIK returns no
+// warnings.
 type NIKDetails struct {
 	RegionCode string
 	BirthDate  time.Time
@@ -36,8 +38,9 @@ type NIKDetails struct {
 // ValidateNIK performs structural checks on a synthetic-or-real NIK string:
 // exactly 16 ASCII digits; a first-six-digit region prefix known from the
 // approved wilayah dataset; a birth-date component with month 01-12 and a day
-// of 01-31 for male or 41-71 for female (40 subtracted); and a valid calendar
-// date under the documented two-digit-year policy. It returns the structural
+// of 01-31 for male or 41-71 for female (40 subtracted); and a calendar date
+// valid under the both-centuries two-digit-year policy (19YY or 20YY; 29 Feb
+// valid when either reading is a leap year). It returns the structural
 // details for a fully valid NIK, and one warning per failed check mapped to
 // the stable existing codes. It never mutates values and never fails a
 // document; the caller decides field status from the warnings.
@@ -86,9 +89,13 @@ func ValidateNIK(raw string) (NIKDetails, []ktp.Warning) {
 		warnings = append(warnings, birthdateWarning())
 		return NIKDetails{}, warnings
 	}
+	// Both-centuries decision: the day/month must be a real calendar date in
+	// the 19YY or the 20YY reading; 29 Feb is valid when either is a leap
+	// year. BirthDate keeps the canonical 20YY reading (always a real date
+	// whenever either reading is).
 	fullYear := yearBase + yearNum
 	birthDate := time.Date(fullYear, time.Month(monthNum), dayNum, 0, 0, 0, 0, time.UTC)
-	if birthDate.Year() != fullYear || birthDate.Month() != time.Month(monthNum) || birthDate.Day() != dayNum {
+	if !isRealDate(fullYear, monthNum, dayNum) && !isRealDate(1900+yearNum, monthNum, dayNum) {
 		warnings = append(warnings, birthdateWarning())
 		return NIKDetails{}, warnings
 	}
@@ -111,6 +118,13 @@ func birthdateWarning() ktp.Warning {
 	}
 }
 
+// isRealDate reports whether y-m-d is a real Gregorian calendar date (no
+// time.Date normalization of out-of-range components).
+func isRealDate(y, m, d int) bool {
+	t := time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC)
+	return t.Year() == y && t.Month() == time.Month(m) && t.Day() == d
+}
+
 // isASCIIDigits16 reports whether s is exactly 16 ASCII digit characters.
 func isASCIIDigits16(s string) bool {
 	if len(s) != 16 {
@@ -130,8 +144,8 @@ func isASCIIDigits16(s string) bool {
 // warnings, returning the appended warnings. Raw, Value, Confidence and
 // Status are never changed; unparseable or unknown comparison values and a
 // structurally invalid or absent NIK produce no warning. Dates are compared
-// by day, month and the last two digits of the year only: the NIK cannot
-// encode the century (see the two-digit-year policy above). Gender is
+// by day, month, and year against both century readings: the year matches
+// when it equals 19YY or 20YY (see the two-digit-year policy above). Gender is
 // compared case-insensitively against the exact known vocabulary.
 func AddNIKConsistencyWarnings(fields map[ktp.FieldName]ktp.FieldResult) []ktp.Warning {
 	var appended []ktp.Warning
@@ -188,8 +202,10 @@ func valueOrRaw(fr ktp.FieldResult) string {
 
 // dobMismatch reports whether a tanggalLahir value disagrees with a
 // structural birth date. Values not in the canonical DD-MM-YYYY form produced
-// by the normalizer are unparseable and never disagree. Only day, month and
-// the two-digit year are compared: the century is not encodable in a NIK.
+// by the normalizer are unparseable and never disagree. Under the
+// both-centuries owner decision, the year matches when it equals 19YY or
+// 20YY; a mismatch is emitted only when the day, month, or year matches
+// neither reading. No value is altered.
 func dobMismatch(birthDate time.Time, value string) bool {
 	parts := strings.Split(value, "-")
 	if len(parts) != 3 {
@@ -207,9 +223,11 @@ func dobMismatch(birthDate time.Time, value string) bool {
 	if err != nil || len(parts[2]) != 4 {
 		return false
 	}
+	yy := birthDate.Year() % 100
+	yearMatches := year == 1900+yy || year == 2000+yy
 	return birthDate.Day() != day ||
 		int(birthDate.Month()) != month ||
-		birthDate.Year()%100 != year%100
+		!yearMatches
 }
 
 // knownGenderValues is the canonical gender vocabulary, compared

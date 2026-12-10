@@ -110,6 +110,67 @@ func TestValidateNIKYearPolicyIsDocumented(t *testing.T) {
 	}
 }
 
+// TestValidateNIKBothCenturies pins the resolved owner decision
+// (docs/OPEN-DECISIONS.md item 9, 2026-12-10): a NIK year YY accepts both
+// century readings, 19YY and 20YY. Month/day checks are century-independent;
+// 29 Feb is valid when either reading is a leap year. The consistency check
+// emits NIK_DOB_MISMATCH only when day, month, or the year matches neither
+// 19YY nor 20YY. Field values are never altered.
+func TestValidateNIKBothCenturies(t *testing.T) {
+	t.Run("year 85 with printed 1985 no warning", func(t *testing.T) {
+		fields := fieldsFor("1101010112850001", "01-12-1985", "LAKI-LAKI")
+		if warnings := AddNIKConsistencyWarnings(fields); len(warnings) != 0 {
+			t.Fatalf("got %v, want none", warnings)
+		}
+	})
+	t.Run("year 05 with printed 2005 no warning", func(t *testing.T) {
+		fields := fieldsFor("1101010112050001", "01-12-2005", "LAKI-LAKI")
+		if warnings := AddNIKConsistencyWarnings(fields); len(warnings) != 0 {
+			t.Fatalf("got %v, want none", warnings)
+		}
+	})
+	t.Run("year 85 with printed 1986 mismatch", func(t *testing.T) {
+		fields := fieldsFor("1101010112850001", "01-12-1986", "LAKI-LAKI")
+		warnings := AddNIKConsistencyWarnings(fields)
+		if len(warnings) != 1 || warnings[0].Code != ktp.WarningNIKDOB {
+			t.Fatalf("got %v, want one NIK_DOB_MISMATCH", warnings)
+		}
+	})
+	t.Run("year 85 with printed 1885 mismatch", func(t *testing.T) {
+		// Matches neither 19YY (1985) nor 20YY (2085).
+		fields := fieldsFor("1101010112850001", "01-12-1885", "LAKI-LAKI")
+		warnings := AddNIKConsistencyWarnings(fields)
+		if len(warnings) != 1 || warnings[0].Code != ktp.WarningNIKDOB {
+			t.Fatalf("got %v, want one NIK_DOB_MISMATCH", warnings)
+		}
+	})
+	t.Run("29-02 YY=00 valid", func(t *testing.T) {
+		if _, warnings := ValidateNIK("1101012902000001"); len(warnings) != 0 {
+			t.Fatalf("got %v, want none (2000 is a leap year)", warnings)
+		}
+	})
+	t.Run("29-02 YY=99 invalid in both 1999 and 2099", func(t *testing.T) {
+		_, warnings := ValidateNIK("1101012902990001")
+		if len(warnings) != 1 || warnings[0].Code != ktp.WarningNIKBirthdateInvalid {
+			t.Fatalf("got %v, want one NIK_BIRTHDATE_INVALID", warnings)
+		}
+	})
+	t.Run("29-02 YY=04 valid in both 1904 and 2004", func(t *testing.T) {
+		if _, warnings := ValidateNIK("1101012902040001"); len(warnings) != 0 {
+			t.Fatalf("got %v, want none", warnings)
+		}
+	})
+	t.Run("birth date canonical year stays 20YY", func(t *testing.T) {
+		details, warnings := ValidateNIK("1101010112850001")
+		if len(warnings) != 0 {
+			t.Fatalf("got %v, want none", warnings)
+		}
+		if details.BirthDate.Year() != 2085 {
+			t.Errorf("BirthDate.Year() = %d, want 2085 (canonical structural value)", details.BirthDate.Year())
+		}
+	})
+}
+
 // ptr returns a pointer to s.
 func ptr(s string) *string { return &s }
 

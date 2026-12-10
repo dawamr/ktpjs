@@ -35,10 +35,13 @@ already-recognized text lines; nothing in this repo reads text from an image.
   No OCR, no image input, no model calls.
 - **Structural NIK validation** (`internal/validation`): 16 ASCII digits,
   six-digit region prefix from the generated wilayah table, birth-date
-  structure (female day +40, documented two-digit-year policy), and
-  consistency warnings against `tanggalLahir`/`jenisKelamin`. Structural
+  structure (female day +40, two-digit year with both centuries 19YY/20YY
+  accepted per the resolved owner decision), and consistency warnings
+  against `tanggalLahir`/`jenisKelamin`. Structural
   only; never proof of identity. Known limits: the NIK encodes a two-digit
-  year read as 2000-2099, so the century is not structural evidence; and
+  year, so the century is not structural evidence (leap-day 29 Feb is valid
+  when either 19YY or 20YY is a leap year; DOB mismatch only when day,
+  month, or year matches neither reading); and
   multi-line alamat is not joined (the value stops at the next recognized
   label).
 
