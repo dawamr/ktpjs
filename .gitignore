@@ -13,3 +13,6 @@ Thumbs.db
 *.log
 /native
 /dist
+
+# Authorized local test images: never commit
+/dummy-sample-ktp/
