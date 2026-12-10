@@ -1,3 +1,13 @@
+export { createKtpOCR } from './createKtpOCR';
+export {
+  KtpDisposedError,
+  KtpInitError,
+  KtpIntegrityError,
+  KtpModelLoadError,
+  KtpOcrError,
+  KtpRecognitionError,
+  KtpUnsupportedInputError,
+} from './errors';
 export type {
   FieldResult,
   FieldStatus,
@@ -11,13 +21,3 @@ export type {
   Warning,
 } from './types';
 export { WARNING_CODES, type WarningCode } from './warnings';
-export {
-  KtpDisposedError,
-  KtpInitError,
-  KtpIntegrityError,
-  KtpModelLoadError,
-  KtpOcrError,
-  KtpRecognitionError,
-  KtpUnsupportedInputError,
-} from './errors';
-export { createKtpOCR } from './createKtpOCR';

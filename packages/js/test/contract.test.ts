@@ -1,8 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import failedResultJson from '../../../tests/contract/failed-result.json';
 import warningCodesJson from '../../../tests/contract/warning-codes.json';
-import { WARNING_CODES } from '../src/warnings';
 import type { FieldResult, KtpFieldName, KtpResult } from '../src/types';
+import { WARNING_CODES } from '../src/warnings';
 
 // Canonical field order, spec §6. Kept local: the runtime export surface is
 // deliberately frozen (api-surface.test.ts) and this list is not part of it.
@@ -38,7 +38,13 @@ function assertKtpResult(value: unknown): asserts value is KtpResult {
     const field = value.fields[name];
     if (!isRecord(field)) throw new Error(`field ${name} missing`);
     const f = field as unknown as Record<keyof FieldResult, unknown>;
-    if (!('value' in f) || !('raw' in f) || !('confidence' in f) || !('status' in f) || !('warnings' in f)) {
+    if (
+      !('value' in f) ||
+      !('raw' in f) ||
+      !('confidence' in f) ||
+      !('status' in f) ||
+      !('warnings' in f)
+    ) {
       throw new Error(`field ${name} missing keys`);
     }
     if (!Array.isArray(f.warnings)) throw new Error(`field ${name} warnings not an array`);

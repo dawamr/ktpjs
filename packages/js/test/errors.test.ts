@@ -9,14 +9,15 @@ import {
   KtpUnsupportedInputError,
 } from '../src/errors';
 
-const CASES: ReadonlyArray<[new (message: string, options?: ErrorOptions) => KtpOcrError, string]> = [
-  [KtpInitError, 'INIT'],
-  [KtpModelLoadError, 'MODEL_LOAD'],
-  [KtpIntegrityError, 'INTEGRITY'],
-  [KtpUnsupportedInputError, 'UNSUPPORTED_INPUT'],
-  [KtpRecognitionError, 'RECOGNITION'],
-  [KtpDisposedError, 'DISPOSED'],
-];
+const CASES: ReadonlyArray<[new (message: string, options?: ErrorOptions) => KtpOcrError, string]> =
+  [
+    [KtpInitError, 'INIT'],
+    [KtpModelLoadError, 'MODEL_LOAD'],
+    [KtpIntegrityError, 'INTEGRITY'],
+    [KtpUnsupportedInputError, 'UNSUPPORTED_INPUT'],
+    [KtpRecognitionError, 'RECOGNITION'],
+    [KtpDisposedError, 'DISPOSED'],
+  ];
 
 describe('error classes', () => {
   it.each(CASES)('%j extends KtpOcrError with a stable code', (cls, code) => {

@@ -92,4 +92,3 @@ export interface KtpOcr {
   /** Releases WASM memory references and terminates the worker. */
   dispose(): void;
 }
-

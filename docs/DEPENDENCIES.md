@@ -6,13 +6,15 @@ enforced by `scripts/check-pins.mjs`, Task 7).
 
 ## Root
 
-(none yet; Task 5 adds build tooling here)
+| Package        | Version | Justification                                                                                                                                                                  |
+| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| @biomejs/biome | 2.6.10  | Formatter and linter for all TypeScript/JS in the repo (root `make lint`, `make fmt`); installed once at the root so every workspace package shares one config (`biome.json`). |
 
 ## packages/js (`@internal/ktp-ocr`)
 
-| Package | Version | Justification |
-| --- | --- | --- |
-| typescript | 7.0.2 | Compiles and type-checks the SDK surface (strict, `exactOptionalPropertyTypes`, `tsc --noEmit` proof for the Go fixture contract). |
-| vitest | 5.1.2 | Test runner for the SDK: contract, error and API-surface tests, including `expectTypeOf` type assertions. |
+| Package    | Version | Justification                                                                                                                      |
+| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| typescript | 7.0.2   | Compiles and type-checks the SDK surface (strict, `exactOptionalPropertyTypes`, `tsc --noEmit` proof for the Go fixture contract). |
+| vitest     | 5.1.2   | Test runner for the SDK: contract, error and API-surface tests, including `expectTypeOf` type assertions.                          |
 
 All are devDependencies. The SDK has zero runtime dependencies.

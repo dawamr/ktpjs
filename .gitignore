@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 *.wasm
+.bin/
 models/**/*.onnx
 models/**/*.bin
 .env
@@ -10,3 +11,5 @@ models/**/*.bin
 .DS_Store
 Thumbs.db
 *.log
+/native
+/dist

@@ -9,5 +9,8 @@
   "packageManager": "pnpm@10.17.1",
   "scripts": {
     "test": "echo 'no tests yet (Phase 1 bootstrap)' && exit 0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10"
   }
 }
