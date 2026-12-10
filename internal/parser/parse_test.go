@@ -1,0 +1,341 @@
+// Tests for the text-lines-to-fields parser. All fixtures and NIK strings in
+// this file are fully SYNTHETIC: they encode no real person and no real
+// document. NIKs are fabricated structural test vectors marked SYNTHETIC.
+package parser
+
+import (
+	"math"
+	"os"
+	"strings"
+	"testing"
+
+	"ktp-ocr/pkg/ktp"
+)
+
+func f64(v float64) *float64 { return &v }
+func str(v string) *string   { return &v }
+
+// syntheticLines is a fully synthetic recognized-line sample.
+func syntheticLines() []TextLine {
+	return []TextLine{
+		{Text: "PROVINSI JAWA BARAT"},                                 // unknown line, ignored
+		{Text: "NIK : 3273010105900001"},                              // SYNTHETIC NIK, structural test vector
+		{Text: "Nama : SINTIA sintia"},                                // SYNTHETIC name
+		{Text: "Tempat/Tgl Lahir : Bandung, 01-01-1990"},              // SYNTHETIC
+		{Text: "Jenis Kelamin : Perempuan"},                           // SYNTHETIC
+		{Text: "Alamat : JL. CITRA INDAH NO. 12"},                     // SYNTHETIC
+		{Text: "RT/RW : 003/004"},                                     // SYNTHETIC
+		{Text: "Kel/Desa : Cipacing"},                                 // SYNTHETIC
+		{Text: "Kecamatan : Cimahi"},                                  // SYNTHETIC
+		{Text: "Agama : Islam"},                                       // SYNTHETIC
+		{Text: "Status Perkawinan : Belum Kawin"},                     // SYNTHETIC
+		{Text: "Pekerjaan : Pelajar"},                                 // SYNTHETIC
+		{Text: "Kewarganegaraan : WNI"},                               // SYNTHETIC
+		{Text: "Berlaku Hingga : Seumur Hidup", Confidence: f64(0.9)}, // SYNTHETIC
+	}
+}
+
+func TestParseLinesAllFields(t *testing.T) {
+	r := ParseLines(syntheticLines())
+
+	if len(r.Fields) != len(ktp.AllFields) {
+		t.Fatalf("got %d fields, want %d", len(r.Fields), len(ktp.AllFields))
+	}
+	for _, name := range ktp.AllFields {
+		if _, ok := r.Fields[name]; !ok {
+			t.Fatalf("field %s missing from result", name)
+		}
+	}
+
+	want := map[ktp.FieldName]string{
+		ktp.FieldNIK:              "3273010105900001",
+		ktp.FieldNama:             "SINTIA sintia",
+		ktp.FieldTempatLahir:      "Bandung",
+		ktp.FieldTanggalLahir:     "01-01-1990",
+		ktp.FieldJenisKelamin:     "PEREMPUAN",
+		ktp.FieldAlamat:           "JL. CITRA INDAH NO. 12",
+		ktp.FieldRtRw:             "003/004",
+		ktp.FieldKelurahan:        "Cipacing",
+		ktp.FieldKecamatan:        "Cimahi",
+		ktp.FieldAgama:            "ISLAM",
+		ktp.FieldStatusPerkawinan: "BELUM KAWIN",
+		ktp.FieldPekerjaan:        "Pelajar",
+		ktp.FieldKewarganegaraan:  "WNI",
+		ktp.FieldBerlakuHingga:    "SEUMUR HIDUP",
+	}
+	for name, wantValue := range want {
+		fr := r.Fields[name]
+		if fr.Status != ktp.StatusOK {
+			t.Errorf("%s: status %q, want ok", name, fr.Status)
+		}
+		if fr.Value == nil || *fr.Value != wantValue {
+			t.Errorf("%s: value %v, want %q", name, fr.Value, wantValue)
+		}
+	}
+}
+
+func TestParseLinesStatusAndMeta(t *testing.T) {
+	r := ParseLines(syntheticLines())
+
+	if r.Meta.Status != ktp.ProcessingPartial {
+		t.Errorf("meta.status %q, want partial", r.Meta.Status)
+	}
+	if r.Meta.ModelVersion != "none" {
+		t.Errorf("meta.modelVersion %q, want none", r.Meta.ModelVersion)
+	}
+	if r.Meta.Verification != ktp.VerificationUnverified {
+		t.Errorf("meta.verification %q, want unverified", r.Meta.Verification)
+	}
+	if len(r.Warnings) != 0 {
+		t.Errorf("document warnings %v, want none", r.Warnings)
+	}
+}
+
+func TestParseLinesUnknownLinesIgnored(t *testing.T) {
+	r := ParseLines([]TextLine{
+		{Text: "PROVINSI JAWA BARAT"},
+		{Text: "GOLONGAN DARAH : O"},
+		{Text: "random noise without separator"},
+		{Text: ""},
+	})
+	for _, name := range ktp.AllFields {
+		if r.Fields[name].Status != ktp.StatusMissing {
+			t.Errorf("%s: status %q, want missing", name, r.Fields[name].Status)
+		}
+		if r.Fields[name].Value != nil {
+			t.Errorf("%s: value %v, want nil", name, r.Fields[name].Value)
+		}
+	}
+}
+
+func TestParseLinesEmptyLinesInput(t *testing.T) {
+	r := ParseLines(nil)
+	if r.Meta.Status != ktp.ProcessingPartial {
+		t.Errorf("meta.status %q, want partial", r.Meta.Status)
+	}
+	if len(r.Fields) != len(ktp.AllFields) {
+		t.Errorf("fields %d, want %d", len(r.Fields), len(ktp.AllFields))
+	}
+}
+
+func TestParseLinesEmptyLabeledValueUnreadable(t *testing.T) {
+	r := ParseLines([]TextLine{{Text: "Nama :"}, {Text: "NIK :"}})
+	for _, name := range []ktp.FieldName{ktp.FieldNama, ktp.FieldNIK} {
+		fr := r.Fields[name]
+		if fr.Status != ktp.StatusUnreadable {
+			t.Errorf("%s: status %q, want unreadable", name, fr.Status)
+		}
+		if fr.Value != nil {
+			t.Errorf("%s: value %v, want nil", name, fr.Value)
+		}
+	}
+	// Other fields stay missing, not unreadable.
+	if r.Fields[ktp.FieldAgama].Status != ktp.StatusMissing {
+		t.Errorf("agama: status %q, want missing", r.Fields[ktp.FieldAgama].Status)
+	}
+}
+
+func TestParseLinesWhitespaceOnlyValueUnreadable(t *testing.T) {
+	r := ParseLines([]TextLine{{Text: "Nama :    "}})
+	fr := r.Fields[ktp.FieldNama]
+	if fr.Status != ktp.StatusUnreadable {
+		t.Errorf("status %q, want unreadable", fr.Status)
+	}
+}
+
+func TestParseLinesDuplicateSameValue(t *testing.T) {
+	r := ParseLines([]TextLine{
+		{Text: "Nama : SINTIA"},
+		{Text: "Nama : SINTIA"},
+	})
+	fr := r.Fields[ktp.FieldNama]
+	if fr.Status != ktp.StatusOK {
+		t.Errorf("status %q, want ok", fr.Status)
+	}
+	if fr.Value == nil || *fr.Value != "SINTIA" {
+		t.Errorf("value %v, want SINTIA", fr.Value)
+	}
+}
+
+func TestParseLinesDuplicateConflictingValueUnreadable(t *testing.T) {
+	r := ParseLines([]TextLine{
+		{Text: "Nama : SINTIA"},
+		{Text: "Nama : BUDI"},
+	})
+	fr := r.Fields[ktp.FieldNama]
+	if fr.Status != ktp.StatusUnreadable {
+		t.Errorf("status %q, want unreadable", fr.Status)
+	}
+	if fr.Value != nil {
+		t.Errorf("value %v, want nil", fr.Value)
+	}
+	// Field independence: NIK untouched.
+	if r.Fields[ktp.FieldNIK].Status != ktp.StatusMissing {
+		t.Errorf("nik: status %q, want missing", r.Fields[ktp.FieldNIK].Status)
+	}
+}
+
+func TestParseLinesDuplicateConflictAfterAccepted(t *testing.T) {
+	r := ParseLines([]TextLine{
+		{Text: "NIK : 3273010105900001"},
+		{Text: "NIK : 3273010105900002"},
+		{Text: "Nama : SINTIA"}, // SYNTHETIC
+	})
+	if r.Fields[ktp.FieldNIK].Status != ktp.StatusUnreadable {
+		t.Errorf("nik: status %q, want unreadable", r.Fields[ktp.FieldNIK].Status)
+	}
+	if r.Fields[ktp.FieldNama].Status != ktp.StatusOK {
+		t.Errorf("nama: status %q, want ok", r.Fields[ktp.FieldNama].Status)
+	}
+}
+
+func TestParseLinesConfidenceCopied(t *testing.T) {
+	r := ParseLines([]TextLine{
+		{Text: "Nama : SINTIA", Confidence: f64(0)},
+		{Text: "NIK : 3273010105900001", Confidence: f64(0.5)},
+	})
+	if c := r.Fields[ktp.FieldNama].Confidence; c == nil || *c != 0 {
+		t.Errorf("nama confidence %v, want 0", c)
+	}
+	if c := r.Fields[ktp.FieldNIK].Confidence; c == nil || *c != 0.5 {
+		t.Errorf("nik confidence %v, want 0.5", c)
+	}
+	if c := r.Fields[ktp.FieldNama].Confidence; c != nil && (math.IsNaN(*c) || math.IsInf(*c, 0)) {
+		t.Errorf("non-finite confidence leaked: %v", *c)
+	}
+}
+
+func TestParseLinesConfidenceOutOfRangeDropped(t *testing.T) {
+	r := ParseLines([]TextLine{
+		{Text: "Nama : SINTIA", Confidence: f64(1.5)},
+		{Text: "NIK : 3273010105900001", Confidence: f64(math.NaN())},
+		{Text: "Agama : Islam", Confidence: f64(math.Inf(1))},
+	})
+	for _, name := range []ktp.FieldName{ktp.FieldNama, ktp.FieldNIK, ktp.FieldAgama} {
+		if c := r.Fields[name].Confidence; c != nil {
+			t.Errorf("%s: confidence %v, want nil for out-of-range score", name, *c)
+		}
+	}
+}
+
+func TestParseLinesRawPreserved(t *testing.T) {
+	r := ParseLines([]TextLine{
+		{Text: "NIK : 3273010105900001"},
+		{Text: "Jenis Kelamin : Perempuan  "},
+		{Text: "Tempat/Tgl Lahir : Bandung, 1/1/90"},
+	})
+	if raw := r.Fields[ktp.FieldNIK].Raw; raw == nil || *raw != "3273010105900001" {
+		t.Errorf("nik raw %v", raw)
+	}
+	if raw := r.Fields[ktp.FieldJenisKelamin].Raw; raw == nil || *raw != "Perempuan  " {
+		t.Errorf("jenisKelamin raw %v, want verbatim with trailing spaces", raw)
+	}
+	if raw := r.Fields[ktp.FieldTanggalLahir].Raw; raw == nil || *raw != "1/1/90" {
+		t.Errorf("tanggalLahir raw %v, want verbatim", raw)
+	}
+	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "1/1/90" {
+		t.Errorf("tanggalLahir value %v, want unchanged ambiguous input", v)
+	}
+}
+
+func TestParseLinesLabelCaseAndSpacingInsensitive(t *testing.T) {
+	r := ParseLines([]TextLine{
+		{Text: "nama  :  SINTIA"},
+		{Text: "NAMA : SINTIA"},
+		{Text: "  agama: islam"},
+	})
+	if r.Fields[ktp.FieldNama].Status != ktp.StatusOK {
+		t.Errorf("nama: status %q, want ok", r.Fields[ktp.FieldNama].Status)
+	}
+	if v := r.Fields[ktp.FieldAgama].Value; v == nil || *v != "ISLAM" {
+		t.Errorf("agama value %v, want ISLAM", v)
+	}
+}
+
+func TestParseLinesNoSeparatorIsUnknown(t *testing.T) {
+	r := ParseLines([]TextLine{{Text: "NIK 3273010105900001"}})
+	if r.Fields[ktp.FieldNIK].Status != ktp.StatusMissing {
+		t.Errorf("nik: status %q, want missing (no separator)", r.Fields[ktp.FieldNIK].Status)
+	}
+}
+
+func TestParseLinesNeverFailed(t *testing.T) {
+	inputs := [][]TextLine{
+		nil,
+		{{Text: ""}},
+		{{Text: "Nama :"}, {Text: "NIK : xxx"}, {Text: "@@@@"}},
+		syntheticLines(),
+	}
+	for i, in := range inputs {
+		r := ParseLines(in)
+		if r.Meta.Status == ktp.ProcessingFailed {
+			t.Errorf("input %d: status failed", i)
+		}
+	}
+}
+
+func TestParseLinesFixture(t *testing.T) {
+	data, err := os.ReadFile("testdata/synthetic-ktp-lines.txt")
+	if err != nil {
+		t.Skipf("fixture absent: %v", err)
+	}
+	if !strings.Contains(string(data), "SYNTHETIC") {
+		t.Fatalf("fixture must be marked SYNTHETIC")
+	}
+	var lines []TextLine
+	for _, l := range strings.Split(string(data), "\n") {
+		l = strings.TrimRight(l, "\r")
+		if l == "" || strings.HasPrefix(l, "#") {
+			continue
+		}
+		lines = append(lines, TextLine{Text: l})
+	}
+	r := ParseLines(lines)
+	if r.Fields[ktp.FieldNIK].Status != ktp.StatusOK {
+		t.Errorf("nik: status %q, want ok", r.Fields[ktp.FieldNIK].Status)
+	}
+	if v := r.Fields[ktp.FieldNIK].Value; v == nil || *v != "3273010105900001" {
+		t.Errorf("nik value %v, want synthetic vector", v)
+	}
+	if v := r.Fields[ktp.FieldKewarganegaraan].Value; v == nil || *v != "WNI" {
+		t.Errorf("kewarganegaraan value %v, want WNI", v)
+	}
+}
+
+func TestParseLinesCombinedTempatTglSplit(t *testing.T) {
+	r := ParseLines([]TextLine{
+		{Text: "Tempat/Tgl Lahir : Sukabumi, 17-08-1945"},
+	})
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Sukabumi" {
+		t.Errorf("tempatLahir %v, want Sukabumi", v)
+	}
+	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "17-08-1945" {
+		t.Errorf("tanggalLahir %v, want 17-08-1945", v)
+	}
+}
+
+func TestParseLinesCombinedTempatTglNoComma(t *testing.T) {
+	r := ParseLines([]TextLine{{Text: "Tempat/Tgl Lahir : Sukabumi"}})
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Sukabumi" {
+		t.Errorf("tempatLahir %v, want Sukabumi", v)
+	}
+	if r.Fields[ktp.FieldTanggalLahir].Status != ktp.StatusMissing {
+		t.Errorf("tanggalLahir: status %q, want missing", r.Fields[ktp.FieldTanggalLahir].Status)
+	}
+}
+
+func TestParseLinesNoPanicOnWeirdInput(t *testing.T) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			t.Fatalf("panic: %v", rec)
+		}
+	}()
+	ParseLines([]TextLine{
+		{Text: " : "},
+		{Text: "::::"},
+		{Text: "NIK :"},
+		{Text: "NIK"},
+		{Text: "\x00\x01"},
+		{Text: strings.Repeat("Nama : x", 1000)},
+	})
+}

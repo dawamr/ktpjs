@@ -1,0 +1,17 @@
+# Fully synthetic recognized-line fixture for parser tests. Encodes no real
+# person and no real document. The NIK below is a SYNTHETIC structural test
+# vector, not a real identity number.
+PROVINSI JAWA BARAT
+NIK : 3273010105900001
+Nama : SINTIA sintia
+Tempat/Tgl Lahir : Bandung, 01-01-1990
+Jenis Kelamin : Perempuan
+Alamat : JL. CITRA INDAH NO. 12
+RT/RW : 003/004
+Kel/Desa : Cipacing
+Kecamatan : Cimahi
+Agama : Islam
+Status Perkawinan : Belum Kawin
+Pekerjaan : Pelajar
+Kewarganegaraan : WNI
+Berlaku Hingga : Seumur Hidup
