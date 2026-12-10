@@ -68,6 +68,15 @@ build-native:
 build-js:
 	$(PNPM) --filter @internal/ktp-ocr exec tsc -p tsconfig.build.json
 
+# Phase 3 async-bridge SPIKE only (throwaway harness). Builds a fake-runner
+# probe wasm into ignored dist/spike and runs the Node contract tests.
+.PHONY: test-wasm-spike
+test-wasm-spike:
+	mkdir -p dist/spike
+	GOOS=js GOARCH=wasm $(GO) build -o dist/spike/ktp-spike.wasm ./cmd/wasm/spike
+	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" dist/spike/wasm_exec.js
+	cd packages/js/test/wasm-spike && WASM_SPIKE_WASM=$(CURDIR)/dist/spike/ktp-spike.wasm WASM_SPIKE_WASM_EXEC=$(CURDIR)/dist/spike/wasm_exec.js $(NODE) --test
+
 .PHONY: clean
 clean:
 	rm -rf dist
