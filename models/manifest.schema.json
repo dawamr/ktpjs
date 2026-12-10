@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KTP OCR model manifest",
+  "description": "Lists model binaries fetched by scripts/fetch-models.mjs. Binaries never live in Git (spec §9).",
+  "type": "object",
+  "required": ["schemaVersion", "models"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "version",
+          "url",
+          "file",
+          "sha256",
+          "sizeBytes",
+          "license",
+          "inputSpec",
+          "outputSpec"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["detection", "recognition"] },
+          "version": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Relative filename under models/<kind>/; no '..' and no absolute path."
+          },
+          "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+          "sizeBytes": { "type": "integer", "exclusiveMinimum": 0 },
+          "license": { "type": "string", "minLength": 1 },
+          "inputSpec": { "type": "string", "minLength": 1 },
+          "outputSpec": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}
