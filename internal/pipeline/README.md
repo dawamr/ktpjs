@@ -1,3 +1,26 @@
 # internal/pipeline
 
-Pipeline orchestration. Depends only on the `Detector` and `Recognizer` interfaces. (Contracts in Phase 1, logic later.)
+Pipeline orchestration: tensor -> Detect -> Recognize -> Decode -> parse ->
+NIK consistency validation. Depends only on the `Detector`, `Recognizer` and
+`TextDecoder` stage interfaces (contracts in Phase 1, orchestration in Phase 3).
+
+## Run
+
+`Pipeline.Run(ctx, in Tensor) ktp.Result` executes the full stage chain over
+an already-decoded input tensor (the caller does `image.Decode` +
+`image.ToTensor`; `internal/image` imports this package, so the dependency
+points this way on purpose):
+
+- pre-cancelled context or invalid input tensor: `ktp.FailedResult` with the
+  `CANCELLED` / `PIPELINE_FAILED` warning, no stage invoked;
+- detector error: failed result with `PIPELINE_FAILED` (a cancellation maps
+  to `CANCELLED`);
+- recognizer or decoder error: partial result, every field missing, one
+  document-scoped `RECOGNITION_FAILED` warning (cancellation maps to
+  `CANCELLED` and a failed result);
+- success: `parser.ParseLines` output with `validation.AddNIKConsistencyWarnings`
+  applied; `meta.status` is `partial` unless every field is ok (`complete`).
+
+`meta.durationMs` is measured inside `Run`; `meta.verification` is forced to
+`unverified` by `MarshalJSON`. No real OCR model exists until Phase 4: stages
+are fakes or explicit stubs.

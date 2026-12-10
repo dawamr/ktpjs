@@ -45,6 +45,9 @@ Adopt the spec §6 contract exactly:
   5. `NIK_GENDER_MISMATCH`
   6. `FIELD_LOW_CONFIDENCE`
   7. `NO_DOCUMENT_FOUND`
+  8. `PIPELINE_FAILED`
+  9. `CANCELLED`
+  10. `RECOGNITION_FAILED`
 
   The set is expected to grow; additions are additive and recorded in this
   ADR. Phase 1 covers shape only, no recognition behaviour.

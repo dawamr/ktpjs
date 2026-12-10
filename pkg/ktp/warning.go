@@ -34,6 +34,14 @@ const (
 	WarningFieldLowConfidence = "FIELD_LOW_CONFIDENCE"
 	// WarningNoDocumentFound: no KTP was detected in the submitted image.
 	WarningNoDocumentFound = "NO_DOCUMENT_FOUND"
+	// WarningPipelineFailed: the pipeline could not run at all (detector
+	// error or invalid input tensor).
+	WarningPipelineFailed = "PIPELINE_FAILED"
+	// WarningCancelled: the run was cancelled before it could finish.
+	WarningCancelled = "CANCELLED"
+	// WarningRecognitionFailed: the recognition or decode stage failed; the
+	// document result is partial with every field missing.
+	WarningRecognitionFailed = "RECOGNITION_FAILED"
 )
 
 // WarningCodes lists all warning codes in canonical order. It is shared with
@@ -46,4 +54,7 @@ var WarningCodes = []string{
 	WarningNIKGender,
 	WarningFieldLowConfidence,
 	WarningNoDocumentFound,
+	WarningPipelineFailed,
+	WarningCancelled,
+	WarningRecognitionFailed,
 }

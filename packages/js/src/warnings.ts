@@ -11,6 +11,9 @@ export const WARNING_CODES = [
   'NIK_GENDER_MISMATCH',
   'FIELD_LOW_CONFIDENCE',
   'NO_DOCUMENT_FOUND',
+  'PIPELINE_FAILED',
+  'CANCELLED',
+  'RECOGNITION_FAILED',
 ] as const satisfies readonly string[];
 
 export type WarningCode = (typeof WARNING_CODES)[number];

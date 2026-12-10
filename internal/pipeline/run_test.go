@@ -1,0 +1,296 @@
+package pipeline
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"ktp-ocr/internal/parser"
+	"ktp-ocr/pkg/ktp"
+)
+
+// countingDetector counts calls and returns a configured tensor or error.
+type countingDetector struct {
+	calls int
+	err   error
+	out   Tensor
+}
+
+func (f *countingDetector) Detect(ctx context.Context, in Tensor) (Tensor, error) {
+	f.calls++
+	if f.err != nil {
+		return Tensor{}, f.err
+	}
+	if f.out.Shape != nil {
+		return f.out, nil
+	}
+	return in, nil
+}
+
+// countingRecognizer counts calls and returns a configured tensor or error. A
+// non-nil block channel makes it wait on ctx.Done before returning the
+// configured error, to simulate cancellation mid-recognize.
+type countingRecognizer struct {
+	calls int
+	err   error
+	block bool
+}
+
+func (f *countingRecognizer) Recognize(ctx context.Context, in Tensor) (Tensor, error) {
+	f.calls++
+	if f.block {
+		<-ctx.Done()
+		return Tensor{}, ctx.Err()
+	}
+	if f.err != nil {
+		return Tensor{}, f.err
+	}
+	return in, nil
+}
+
+// countingDecoder counts calls and returns configured text lines or error.
+type countingDecoder struct {
+	calls int
+	err   error
+	lines []parser.TextLine
+}
+
+func (f *countingDecoder) Decode(ctx context.Context, in Tensor) ([]parser.TextLine, error) {
+	f.calls++
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.lines, nil
+}
+
+// validTensor is a minimal internally consistent tensor.
+func validTensor() Tensor {
+	return Tensor{Shape: []int{1}, Data: []float32{0}}
+}
+
+// happyLines carry a NIK whose birth date (1980) disagrees with the
+// extracted tanggalLahir (1990), so the NIK consistency check must append
+// NIK_DOB_MISMATCH.
+func happyLines() []parser.TextLine {
+	return []parser.TextLine{
+		{Text: "NIK : 3201010101800001"},
+		{Text: "Nama : BUDI SANTOSO"},
+		{Text: "Tempat/Tgl Lahir : BANDUNG, 01-01-1990"},
+		{Text: "Jenis Kelamin : LAKI-LAKI"},
+	}
+}
+
+func newPipeline(d Detector, r Recognizer, dec TextDecoder) Pipeline {
+	return Pipeline{Detector: d, Recognizer: r, Decoder: dec, ModelVersion: "test-model"}
+}
+
+func TestRunHappyPath(t *testing.T) {
+	d := &countingDetector{}
+	r := &countingRecognizer{}
+	dec := &countingDecoder{lines: happyLines()}
+	p := newPipeline(d, r, dec)
+
+	result := p.Run(context.Background(), validTensor())
+
+	if result.Meta.Status != ktp.ProcessingPartial {
+		t.Errorf("status = %q, want partial (some fields missing)", result.Meta.Status)
+	}
+	if result.Meta.ModelVersion != "test-model" {
+		t.Errorf("modelVersion = %q, want test-model", result.Meta.ModelVersion)
+	}
+	if result.Meta.DurationMs < 0 {
+		t.Errorf("durationMs = %v, want >= 0", result.Meta.DurationMs)
+	}
+	if result.Meta.Verification != ktp.VerificationUnverified {
+		t.Errorf("verification = %q, want unverified", result.Meta.Verification)
+	}
+	nik := result.Fields[ktp.FieldNIK]
+	if nik.Status != ktp.StatusOK {
+		t.Errorf("nik status = %q, want ok", nik.Status)
+	}
+	if nik.Value == nil || *nik.Value != "3201010101800001" {
+		t.Errorf("nik value = %v, want 3201010101800001", nik.Value)
+	}
+	foundDOB := false
+	for _, w := range result.Fields[ktp.FieldTanggalLahir].Warnings {
+		if w.Code == ktp.WarningNIKDOB {
+			foundDOB = true
+		}
+	}
+	if !foundDOB {
+		t.Errorf("nik warnings = %v, want a NIK_DOB_MISMATCH warning", nik.Warnings)
+	}
+	if d.calls != 1 || r.calls != 1 || dec.calls != 1 {
+		t.Errorf("stage calls = %d/%d/%d, want 1/1/1", d.calls, r.calls, dec.calls)
+	}
+}
+
+func TestRunCompleteWhenEveryFieldOK(t *testing.T) {
+	conf := 0.9
+	lines := []parser.TextLine{
+		{Text: "NIK : 3201010101800001", Confidence: &conf},
+		{Text: "Nama : BUDI SANTOSO"},
+		{Text: "Tempat/Tgl Lahir : BANDUNG, 01-01-1980"},
+		{Text: "Jenis Kelamin : LAKI-LAKI"},
+		{Text: "Alamat : JL. MERDEKA NO. 1"},
+		{Text: "Rt/Rw : 001/002"},
+		{Text: "Kel/Desa : SUKAMAJU"},
+		{Text: "Kecamatan : CIBEUNYING"},
+		{Text: "Agama : ISLAM"},
+		{Text: "Status Perkawinan : BELUM MENIKAH"},
+		{Text: "Pekerjaan : KARYAWAN"},
+		{Text: "Kewarganegaraan : WNI"},
+		{Text: "Berlaku Hingga : SEUMUR HIDUP"},
+	}
+	p := newPipeline(&countingDetector{}, &countingRecognizer{}, &countingDecoder{lines: lines})
+
+	result := p.Run(context.Background(), validTensor())
+
+	if result.Meta.Status != ktp.ProcessingComplete {
+		t.Errorf("status = %q, want complete", result.Meta.Status)
+	}
+	for _, name := range ktp.AllFields {
+		if result.Fields[name].Status != ktp.StatusOK {
+			t.Errorf("field %q status = %q, want ok", name, result.Fields[name].Status)
+		}
+	}
+}
+
+func TestRunDetectorError(t *testing.T) {
+	p := newPipeline(&countingDetector{err: errors.New("no document")}, &countingRecognizer{}, &countingDecoder{})
+
+	result := p.Run(context.Background(), validTensor())
+
+	if result.Meta.Status != ktp.ProcessingFailed {
+		t.Errorf("status = %q, want failed", result.Meta.Status)
+	}
+	assertAllFieldsMissing(t, result)
+	assertDocWarning(t, result, ktp.WarningPipelineFailed)
+	if result.Meta.ModelVersion != "test-model" {
+		t.Errorf("modelVersion = %q, want test-model", result.Meta.ModelVersion)
+	}
+}
+
+func TestRunDetectorErrorUnknownModelVersion(t *testing.T) {
+	p := Pipeline{Detector: &countingDetector{err: errors.New("boom")}, Recognizer: &countingRecognizer{}, Decoder: &countingDecoder{}}
+
+	result := p.Run(context.Background(), validTensor())
+
+	if result.Meta.ModelVersion != "unknown" {
+		t.Errorf("modelVersion = %q, want unknown", result.Meta.ModelVersion)
+	}
+}
+
+func TestRunPreCancelledContext(t *testing.T) {
+	d := &countingDetector{}
+	r := &countingRecognizer{}
+	dec := &countingDecoder{}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	p := newPipeline(d, r, dec)
+
+	result := p.Run(ctx, validTensor())
+
+	if result.Meta.Status != ktp.ProcessingFailed {
+		t.Errorf("status = %q, want failed", result.Meta.Status)
+	}
+	assertAllFieldsMissing(t, result)
+	assertDocWarning(t, result, ktp.WarningCancelled)
+	if d.calls != 0 || r.calls != 0 || dec.calls != 0 {
+		t.Errorf("stage calls = %d/%d/%d, want 0/0/0", d.calls, r.calls, dec.calls)
+	}
+}
+
+func TestRunRecognizerError(t *testing.T) {
+	p := newPipeline(&countingDetector{}, &countingRecognizer{err: errors.New("inference failed")}, &countingDecoder{})
+
+	result := p.Run(context.Background(), validTensor())
+
+	if result.Meta.Status != ktp.ProcessingPartial {
+		t.Errorf("status = %q, want partial", result.Meta.Status)
+	}
+	assertAllFieldsMissing(t, result)
+	assertDocWarning(t, result, ktp.WarningRecognitionFailed)
+}
+
+func TestRunDecoderError(t *testing.T) {
+	p := newPipeline(&countingDetector{}, &countingRecognizer{}, &countingDecoder{err: errors.New("decode failed")})
+
+	result := p.Run(context.Background(), validTensor())
+
+	if result.Meta.Status != ktp.ProcessingPartial {
+		t.Errorf("status = %q, want partial", result.Meta.Status)
+	}
+	assertAllFieldsMissing(t, result)
+	assertDocWarning(t, result, ktp.WarningRecognitionFailed)
+}
+
+func TestRunInvalidInputTensor(t *testing.T) {
+	d := &countingDetector{}
+	p := newPipeline(d, &countingRecognizer{}, &countingDecoder{})
+	invalid := Tensor{Shape: []int{2}, Data: []float32{1}} // 1 value for 2 dimensions
+
+	result := p.Run(context.Background(), invalid)
+
+	if result.Meta.Status != ktp.ProcessingFailed {
+		t.Errorf("status = %q, want failed", result.Meta.Status)
+	}
+	assertAllFieldsMissing(t, result)
+	assertDocWarning(t, result, ktp.WarningPipelineFailed)
+	if d.calls != 0 {
+		t.Errorf("detector calls = %d, want 0", d.calls)
+	}
+}
+
+func TestRunCancelledMidRecognize(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	r := &countingRecognizer{block: true}
+	p := newPipeline(&countingDetector{}, r, &countingDecoder{})
+
+	go func() {
+		time.Sleep(10 * time.Millisecond)
+		cancel()
+	}()
+
+	result := p.Run(ctx, validTensor())
+
+	if result.Meta.Status != ktp.ProcessingFailed {
+		t.Errorf("status = %q, want failed", result.Meta.Status)
+	}
+	assertAllFieldsMissing(t, result)
+	assertDocWarning(t, result, ktp.WarningCancelled)
+	if r.calls != 1 {
+		t.Errorf("recognizer calls = %d, want 1", r.calls)
+	}
+}
+
+func assertAllFieldsMissing(t *testing.T, result ktp.Result) {
+	t.Helper()
+	for _, name := range ktp.AllFields {
+		fr := result.Fields[name]
+		if fr.Status != ktp.StatusMissing {
+			t.Errorf("field %q status = %q, want missing", name, fr.Status)
+		}
+		if fr.Value != nil {
+			t.Errorf("field %q value = %v, want nil", name, *fr.Value)
+		}
+	}
+}
+
+func assertDocWarning(t *testing.T, result ktp.Result, code string) {
+	t.Helper()
+	for _, w := range result.Warnings {
+		if w.Code == code {
+			if w.Field != "" {
+				t.Errorf("warning %s has field %q, want document-scoped", code, w.Field)
+			}
+			if !strings.Contains(w.Message, "pipeline:") {
+				t.Errorf("warning %s message %q, want pipeline prefix", code, w.Message)
+			}
+			return
+		}
+	}
+	t.Errorf("warnings = %v, want a %s warning", result.Warnings, code)
+}
