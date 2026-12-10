@@ -64,6 +64,12 @@ const ModelVersionParser = "none"
 //   - unrecognized lines are ignored;
 //   - a bad field never fails other fields or the document.
 //
+// Multi-line alamat is NOT joined (owner baseline): the alamat value stops
+// at the next recognized label. Continuation lines of a multi-line alamat
+// carry no label themselves, so they are ignored as unrecognized lines and
+// the alamat field stays ok with only the first-line value. A truncated
+// alamat is a known limit, not an error.
+//
 // The returned result always has meta.status "partial": parser-only output
 // never reports "complete" (fields may still be missing) and never "failed"
 // (the pipeline ran). No document verdict is produced.
@@ -90,8 +96,10 @@ func ParseLines(lines []TextLine) ktp.Result {
 
 		// The combined label fills two fields: place of birth before the
 		// comma, date of birth after it. Without a comma only the place is
-		// filled and the date field is untouched.
-		place, date := strings.TrimLeft(value, " \t"), ""
+		// filled and the date field is untouched. Value text is passed
+		// verbatim (leading whitespace included); Raw is preserved and only
+		// Value is trimmed by the normalizer.
+		place, date := value, ""
 		hasDate := false
 		if name == ktp.FieldTempatLahir && label == "tempat/tgl lahir" {
 			place, date, hasDate = splitTempatTgl(value)
@@ -195,11 +203,13 @@ func splitLabelValue(text string) (label, value string, ok bool) {
 
 // splitTempatTgl splits the value of the combined "Tempat/Tgl Lahir" label:
 // the place is the text before the first comma, the date the text after it.
-// Without a comma the whole value is the place and the date is empty.
+// Without a comma the whole value is the place and the date is empty. Both
+// parts are returned verbatim, leading whitespace included; trimming happens
+// only on the normalized Value side.
 func splitTempatTgl(value string) (place, date string, hasDate bool) {
 	idx := strings.Index(value, ",")
 	if idx < 0 {
-		return strings.TrimLeft(value, " \t"), "", false
+		return value, "", false
 	}
-	return value[:idx], strings.TrimLeft(value[idx+1:], " \t"), true
+	return value[:idx], value[idx+1:], true
 }

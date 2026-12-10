@@ -224,13 +224,13 @@ func TestParseLinesRawPreserved(t *testing.T) {
 		{Text: "Jenis Kelamin : Perempuan  "},
 		{Text: "Tempat/Tgl Lahir : Bandung, 1/1/90"},
 	})
-	if raw := r.Fields[ktp.FieldNIK].Raw; raw == nil || *raw != "3273010105900001" {
+	if raw := r.Fields[ktp.FieldNIK].Raw; raw == nil || *raw != " 3273010105900001" {
 		t.Errorf("nik raw %v", raw)
 	}
-	if raw := r.Fields[ktp.FieldJenisKelamin].Raw; raw == nil || *raw != "Perempuan  " {
-		t.Errorf("jenisKelamin raw %v, want verbatim with trailing spaces", raw)
+	if raw := r.Fields[ktp.FieldJenisKelamin].Raw; raw == nil || *raw != " Perempuan  " {
+		t.Errorf("jenisKelamin raw %v, want verbatim with leading and trailing spaces", raw)
 	}
-	if raw := r.Fields[ktp.FieldTanggalLahir].Raw; raw == nil || *raw != "1/1/90" {
+	if raw := r.Fields[ktp.FieldTanggalLahir].Raw; raw == nil || *raw != " 1/1/90" {
 		t.Errorf("tanggalLahir raw %v, want verbatim", raw)
 	}
 	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "1/1/90" {
@@ -321,6 +321,63 @@ func TestParseLinesCombinedTempatTglNoComma(t *testing.T) {
 	}
 	if r.Fields[ktp.FieldTanggalLahir].Status != ktp.StatusMissing {
 		t.Errorf("tanggalLahir: status %q, want missing", r.Fields[ktp.FieldTanggalLahir].Status)
+	}
+}
+
+func TestParseLinesRawVerbatimLeadingWhitespace(t *testing.T) {
+	r := ParseLines([]TextLine{
+		{Text: "NIK :  3273010105900001"},
+		{Text: "Tempat/Tgl Lahir :  Bandung,  01-01-1990"},
+	})
+	// Raw is the value text exactly as it appears after the label
+	// separator, leading whitespace included; only Value is trimmed.
+	if raw := r.Fields[ktp.FieldNIK].Raw; raw == nil || *raw != "  3273010105900001" {
+		t.Errorf("nik raw %v, want %q", raw, "  3273010105900001")
+	}
+	if v := r.Fields[ktp.FieldNIK].Value; v == nil || *v != "3273010105900001" {
+		t.Errorf("nik value %v, want trimmed", v)
+	}
+	if raw := r.Fields[ktp.FieldTempatLahir].Raw; raw == nil || *raw != "  Bandung" {
+		t.Errorf("tempatLahir raw %v, want %q", raw, "  Bandung")
+	}
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Bandung" {
+		t.Errorf("tempatLahir value %v, want Bandung", v)
+	}
+	if raw := r.Fields[ktp.FieldTanggalLahir].Raw; raw == nil || *raw != "  01-01-1990" {
+		t.Errorf("tanggalLahir raw %v, want %q", raw, "  01-01-1990")
+	}
+	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "01-01-1990" {
+		t.Errorf("tanggalLahir value %v, want 01-01-1990", v)
+	}
+	// No-comma variant: the whole value is the place, verbatim.
+	r2 := ParseLines([]TextLine{{Text: "Tempat/Tgl Lahir :  Sukabumi"}})
+	if raw := r2.Fields[ktp.FieldTempatLahir].Raw; raw == nil || *raw != "  Sukabumi" {
+		t.Errorf("no-comma tempatLahir raw %v, want %q", raw, "  Sukabumi")
+	}
+	if v := r2.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Sukabumi" {
+		t.Errorf("no-comma tempatLahir value %v, want Sukabumi", v)
+	}
+}
+
+func TestParseLinesAlamatContinuationNotJoined(t *testing.T) {
+	// Owner baseline: a multi-line alamat is NOT joined. The alamat stops
+	// at the next label; continuation lines (no known label) are ignored and
+	// the field stays ok with only the first-line value. A truncated alamat
+	// is a known limit.
+	r := ParseLines([]TextLine{
+		{Text: "Alamat : JL. CITRA INDAH NO. 12"},
+		{Text: "RT 004 RW 005 Cipacing"},
+		{Text: "RT/RW : 003/004"},
+	})
+	fr := r.Fields[ktp.FieldAlamat]
+	if fr.Status != ktp.StatusOK {
+		t.Errorf("alamat: status %q, want ok", fr.Status)
+	}
+	if v := fr.Value; v == nil || *v != "JL. CITRA INDAH NO. 12" {
+		t.Errorf("alamat value %v, want first line only", v)
+	}
+	if raw := fr.Raw; raw == nil || *raw != " JL. CITRA INDAH NO. 12" {
+		t.Errorf("alamat raw %v, want verbatim", raw)
 	}
 }
 
