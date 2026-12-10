@@ -23,7 +23,7 @@ tools: $(GOLANGCI_LINT) $(GOVULNCHECK)
 check:
 	$(NODE) scripts/check-pins.mjs
 	@if [ -f scripts/check-manifest.mjs ]; then $(NODE) scripts/check-manifest.mjs; else echo "skip check-manifest (not present yet)"; fi
-	# TODO(Task 8): add `$(NODE) scripts/check-docs.mjs` once it lands.
+	$(NODE) scripts/check-docs.mjs
 .PHONY: licenses
 licenses:
 	$(NODE) scripts/license-inventory.mjs

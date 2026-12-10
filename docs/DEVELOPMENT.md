@@ -1,0 +1,60 @@
+# Development
+
+Toolchain, setup and commands. Pins are enforced; do not "just bump" them.
+
+## Toolchain
+
+| Tool | Version | Where pinned |
+| --- | --- | --- |
+| Go | 1.25.1 (standard compiler) | `go.mod` (`go 1.25`), no `go.work`, no TinyGo |
+| Node | 26.13.0 LTS | `.nvmrc`, root `package.json` `engines` `>=26 <27` |
+| pnpm | 10.17.1 | `packageManager` in root `package.json` |
+| golangci-lint | pinned | `.tool-versions.env`, installed into `.bin/` by `scripts/install-tools.sh` |
+| govulncheck | pinned | `.tool-versions.env`, same installer |
+| TypeScript | 7.0.2 | `packages/js` devDependency |
+| Vitest | 5.1.2 | `packages/js` devDependency |
+| Biome | 2.6.10 | root devDependency, `biome.json` |
+
+## Setup
+
+```sh
+nvm use              # Node 26.13.0 from .nvmrc
+pnpm install         # workspace install
+make tools           # golangci-lint + govulncheck into .bin/
+```
+
+## Make targets
+
+| Target | What it does |
+| --- | --- |
+| `make help` | List targets |
+| `make test` | `go test ./...` + `pnpm -r test` |
+| `make lint` | `golangci-lint run` + `biome check .` |
+| `make fmt` | `golangci-lint fmt` + `biome check --write .` |
+| `make build` | `build-wasm` + `build-native` + `make build-js` |
+| `make build-wasm` | `dist/wasm/ktp-core.wasm` + `wasm_exec.js` copy |
+| `make build-native` | `dist/native/ktp-native` from `cmd/native` |
+| `make build-js` | `tsc -p packages/js/tsconfig.build.json` |
+| `make check` | `check-pins` + `check-manifest` + `check-docs` |
+| `make licenses` | regenerate `docs/LICENSES.md` |
+| `make audit` | `govulncheck ./...` + `pnpm audit --prod` (network, dev/CI only) |
+| `make clean` | remove `dist/`, `packages/js/dist/`, coverage output |
+| `make distclean` | `clean` + remove `.bin/` |
+| `make tools` | install the pinned linters |
+
+## Verification commands
+
+```sh
+make check            # pins, manifest, docs
+pnpm vitest run       # script tests (tests/scripts/)
+go test ./...         # Go contract tests
+pnpm --filter @internal/ktp-ocr exec tsc --noEmit
+GOOS=js GOARCH=wasm go build -o /tmp/ktp-core.wasm ./cmd/wasm
+```
+
+## Rules
+
+- Node 26 LTS; fall back to 24 only via an ADR note, never silently.
+- Dependencies exact-pinned; floating ranges fail `make check`.
+- `syscall/js` only in `cmd/wasm`, behind `js && wasm`.
+- See `CONTRIBUTING.md` for commit style and the test-data policy.
