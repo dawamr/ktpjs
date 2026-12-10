@@ -15,7 +15,11 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
   `image` (decode/normalize/resize/tensor conversion), `detection` (document
   detection, alignment, text-box postprocessing), `recognition` (CTC decode),
   `parser` (text to KTP fields), `validation` (NIK structure, dates, region
-  codes), `pipeline` (orchestration). The pipeline depends only on:
+  codes), `pipeline` (orchestration). **Phase 2 status:** `image`, `parser`
+  and `validation` are implemented as Go-native primitives/tests; `detection`,
+  `recognition` and pipeline orchestration remain unimplemented; the parser
+  consumes already-recognized text lines, not images. The pipeline depends
+  only on:
 
   ```go
   type Detector interface   { Detect(ctx context.Context, in Tensor) (Tensor, error) }

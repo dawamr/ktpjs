@@ -1,0 +1,9 @@
+# Fully synthetic recognized-line fixture. Encodes no real person and no real
+# document. Both NIK lines are SYNTHETIC structural test vectors with
+# conflicting values; the parser must leave the field unreadable with no
+# guessed value. Neither is a real identity number.
+NIK : 1101010101010001
+NIK : 1101010201010002
+Nama : BUDI SANTOSO
+Alamat : JL. MELATI NO. 1
+Kewarganegaraan : WNI

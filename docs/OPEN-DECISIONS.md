@@ -10,6 +10,7 @@ Outstanding items carried from spec §12. Resolve with the named evidence or rev
 6. **Source control hosting and CI provider** — **owner-needed** hosting decision. Git is initialized without a remote; GitHub Actions is only a template, with no secrets or publishing.
 7. **ORT Web execution provider strategy** — **spike**; establish baseline and measure WASM-SIMD/threads and optional WebGPU. Threads/SIMD require cross-origin isolation; do not assume it.
 8. **License for the repo itself (internal/proprietary vs OSS)** — **owner-needed**; `LICENSE` remains a placeholder until decided.
+9. **NIK two-digit-year century policy** — **owner review needed before the behavior is frozen.** A NIK encodes only the last two digits of the birth year, so the century cannot be inferred structurally. The implemented policy (documented in `internal/validation/nik.go`) reads YY as 20YY (2000-2099): deterministic, and it keeps every February 29 with YY divisible by 4 valid. The resulting birth date is a structural comparison value only, never evidence of the person's birth year. Month/day checks are independent of the century; only leap-day handling uses the year.
 
 ## Environment defaults (§12a)
 

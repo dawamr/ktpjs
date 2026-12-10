@@ -1,0 +1,18 @@
+# Fully synthetic recognized-line fixture. Encodes no real person and no real
+# document. The NIK below is a SYNTHETIC structural test vector (male,
+# 01-01-2001) whose birth date and gender digit deliberately conflict with the
+# extracted fields to exercise NIK_DOB_MISMATCH / NIK_GENDER_MISMATCH. It is
+# not a real identity number.
+NIK : 1101010101010001
+Nama : BUDI SANTOSO
+Tempat/Tgl Lahir : Bandung, 02-01-2001
+Jenis Kelamin : Perempuan
+Alamat : JL. MELATI NO. 1
+RT/RW : 001/002
+Kel/Desa : Sukamaju
+Kecamatan : Sukamaju
+Agama : Islam
+Status Perkawinan : Belum Kawin
+Pekerjaan : Pelajar
+Kewarganegaraan : WNI
+Berlaku Hingga : Seumur Hidup

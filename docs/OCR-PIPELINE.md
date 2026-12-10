@@ -1,22 +1,46 @@
-# OCR Pipeline (planned)
+# OCR Pipeline
 
-**Status: not yet implemented.** Phase 1 ships only the contracts and
-interfaces; every stage below is planned work for Phases 2–4 and must not be
-described as done anywhere else.
+**Status: Phase 2 core implemented (Go-native, no OCR).** The image
+preprocessing primitives, text-line parser and structural NIK validation are
+implemented and tested. No OCR, no model inference, no ONNX Runtime Web and
+no WASM bridge exist yet: those are Phases 3-4. The parser consumes
+already-recognized text lines; nothing in this repo reads text from an image.
 
-## Planned stages
+## Stages
 
-| #   | Stage                                                                  | Package                                | Phase | Status              |
-| --- | ---------------------------------------------------------------------- | -------------------------------------- | ----- | ------------------- |
-| 1   | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image`                       | 2     | not yet implemented |
-| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | not yet implemented |
-| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | not yet implemented |
-| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | not yet implemented |
-| 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | not yet implemented |
-| 6   | Validation (NIK structure, dates, region codes)                        | `internal/validation`                  | 2     | not yet implemented |
-| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | interfaces only     |
-| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | stub only           |
-| 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | not yet implemented |
+| #   | Stage                                                                  | Package                                | Phase | Status                   |
+| --- | ---------------------------------------------------------------------- | -------------------------------------- | ----- | ------------------------ |
+| 1   | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image`                       | 2     | implemented (primitives) |
+| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | not yet implemented      |
+| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | not yet implemented      |
+| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | not yet implemented      |
+| 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | implemented (text lines) |
+| 6   | Validation (NIK structure, dates, region codes)                        | `internal/validation`                  | 2     | implemented (structural) |
+| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | interfaces only          |
+| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | stub only                |
+| 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | not yet implemented      |
+
+## What is implemented now (Phase 2)
+
+- **Image input/preprocessing primitives** (`internal/image`): stdlib PNG/JPEG
+  decode to tightly packed RGB8, deterministic nearest-neighbor resize, CHW
+  float32 normalization in `[0,1]`, tensor adaptation. Generic preprocessing
+  only: no document detection or alignment.
+- **Normalization** (`internal/parser`): field-specific, deterministic,
+  unambiguous whitespace/format/alias normalization. `Raw` is preserved
+  verbatim; only `Value` changes.
+- **Parser on text lines** (`internal/parser`): `ParseLines` turns
+  already-recognized text lines into the full result contract, all 14 fields,
+  with duplicate/missing/malformed label handling and status semantics.
+  No OCR, no image input, no model calls.
+- **Structural NIK validation** (`internal/validation`): 16 ASCII digits,
+  six-digit region prefix from the generated wilayah table, birth-date
+  structure (female day +40, documented two-digit-year policy), and
+  consistency warnings against `tanggalLahir`/`jenisKelamin`. Structural
+  only; never proof of identity. Known limits: the NIK encodes a two-digit
+  year read as 2000-2099, so the century is not structural evidence; and
+  multi-line alamat is not joined (the value stops at the next recognized
+  label).
 
 ## Stage details
 
@@ -34,9 +58,12 @@ described as done anywhere else.
    lever to re-derive from our own metrics.
 5. **Parsing.** Named layers, each independently runnable/skippable with
    oracle inputs: rows -> parse -> cross-check. Keeps parser fixtures cheap.
+   Implemented in Phase 2 at the text-line level: the parser takes
+   already-recognized lines (its input is not OCR output produced here).
 6. **Validation.** NIK: 16 digits, plausible region-code prefix, valid birth
    date (female day +40), consistency with `tanggalLahir` and `jenisKelamin`
-   as warnings. Structural only; never proof of identity.
+   as warnings. Structural only; never proof of identity. Implemented in
+   Phase 2 against the generated wilayah table.
 7. **Orchestration.** Approach B: Go owns the pipeline behind
    `Detector`/`Recognizer`; fallback A (JS orchestration, Go function
    library) if the Phase 3 spike fails. See `docs/ARCHITECTURE.md` and

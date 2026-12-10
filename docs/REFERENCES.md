@@ -17,7 +17,17 @@ code from these projects enters this repository.
 ## WASM binary size baseline
 
 - **Measured:** 2026-12-10. `GOOS=js GOARCH=wasm go build ./cmd/wasm` produces a 1,781,260-byte raw binary (527,543 bytes gzip), before `cmd/wasm` imports the generated region table (`internal/validation/wilayah_data.go`). A same-day re-verification build measured 1,781,265 bytes raw / 527,532 bytes gzip (`gzip -c` default level); the few-byte drift is from intervening commits, not the table.
-- **Re-measure required:** when `cmd/wasm` starts importing the region table, these numbers must be re-measured and this record updated.
+- **Post-integration measurement (2026-12-10, Task 6):** `cmd/wasm` still does NOT import the region table in Phase 2 (the WASM bridge is Phase 3), so the table was measured with temporary scratch binaries in this module, built with the same toolchain and `GOOS=js GOARCH=wasm go build`, then deleted. gzip is `gzip -c` default level. Raw/gzip bytes, same Go toolchain:
+
+  | Scratch binary                                                             | Raw bytes | gzip bytes |
+  | -------------------------------------------------------------------------- | --------- | ---------- |
+  | `cmd/wasm` as shipped today (no table, no parser/validation)               | 1,781,265 | 527,548    |
+  | harness baseline: `fmt`-only scratch main                                  | 2,495,070 | 727,879    |
+  | harness + `internal/validation` (region table, `ValidateNIK`)              | 2,785,168 | 794,024    |
+  | harness + `internal/parser` + `internal/validation` (full Phase 2 Go core) | 3,419,796 | 958,817    |
+
+  Reading: the region-table/validation delta over the fmt-only harness is about +290 KB raw / +66 KB gzip; the parser adds about +635 KB raw / +165 KB gzip on top. These scratch numbers include harness overhead (`fmt`/`reflect`, `strconv`, `time`, `regexp`) that the shipped `cmd/wasm` does not import, so they are upper bounds on the Phase 2 core cost, not the shipped WASM size. No size budget exists; these are measurements only.
+- **Re-measure required:** when `cmd/wasm` starts importing the parser/validation packages (Phase 3 bridge), re-measure the real `cmd/wasm` binary and update this record.
 
 ## ktp-kit
 
