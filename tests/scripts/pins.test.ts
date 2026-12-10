@@ -44,6 +44,52 @@ describe('findFloatingRanges', () => {
     expect(found).toEqual(['devDependencies.other: "workspace:*"']);
   });
 
+  it('scans overrides, pnpm.overrides and resolutions', () => {
+    const found = findFloatingRanges({
+      dependencies: { a: '1.0.0' },
+      overrides: { b: '^1' },
+      resolutions: { c: '~2' },
+      pnpm: { overrides: { d: 'latest' } },
+    });
+    expect(found).toContain('overrides.b: "^1"');
+    expect(found).toContain('resolutions.c: "~2"');
+    expect(found).toContain('pnpm.overrides.d: "latest"');
+    expect(found).toHaveLength(3);
+  });
+
+  it('accepts exact non-registry specs', () => {
+    const found = findFloatingRanges({
+      dependencies: {
+        a: 'npm:other@1.2.3',
+        b: 'git+https://host/x.git#v1.2.3',
+        c: 'git+https://host/x.git#3fa1c2d4b5a697887766554433221100ffeeddcc',
+        d: 'github:user/repo#v2.0.0',
+        e: 'github:user/repo#3fa1c2d4b5a697887766554433221100ffeeddcc',
+        f: 'file:../local',
+        g: 'link:../local',
+      },
+    });
+    expect(found).toEqual([]);
+  });
+
+  it('flags floating non-registry specs', () => {
+    const found = findFloatingRanges({
+      dependencies: {
+        a: 'npm:other@^1',
+        b: 'npm:other',
+        c: 'github:user/repo',
+        d: 'github:user/repo#main',
+        e: 'git+https://host/x.git#main',
+      },
+    });
+    expect(found).toContain('dependencies.a: "npm:other@^1"');
+    expect(found).toContain('dependencies.b: "npm:other"');
+    expect(found).toContain('dependencies.c: "github:user/repo"');
+    expect(found).toContain('dependencies.d: "github:user/repo#main"');
+    expect(found).toContain('dependencies.e: "git+https://host/x.git#main"');
+    expect(found).toHaveLength(5);
+  });
+
   it('scans every dependency section', () => {
     const found = findFloatingRanges({
       optionalDependencies: { a: '^1' },
