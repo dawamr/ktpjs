@@ -1,7 +1,7 @@
 // Task 8: documentation-set checker. Exits 0 when every required doc exists
 // and the content rules hold; prints problems and exits 1 otherwise.
 // Task 9 extends this with the ADR section checks.
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,7 +37,9 @@ function checkAdrs(rootDir, problems) {
   }
   for (let n = 1; n <= 4; n++) {
     const prefix = `000${n}`;
-    const files = readdirSync(adrDir).filter((f) => f.startsWith(`${prefix}-`) && f.endsWith('.md'));
+    const files = readdirSync(adrDir).filter(
+      (f) => f.startsWith(`${prefix}-`) && f.endsWith('.md'),
+    );
     if (files.length !== 1) {
       problems.push(`docs/adr: expected exactly one ADR ${prefix}, found ${files.length}`);
       continue;
@@ -63,7 +65,13 @@ function checkAdrs(rootDir, problems) {
     }
     if (n === 1) {
       const text = lines.join('\n').toLowerCase();
-      for (const term of ['deadlock', 'fallback', 'goroutine lifecycle', 'promise resolve', 'worker termination']) {
+      for (const term of [
+        'deadlock',
+        'fallback',
+        'goroutine lifecycle',
+        'promise resolve',
+        'worker termination',
+      ]) {
         if (!text.includes(term)) problems.push(`${rel}: missing "${term}"`);
       }
     }

@@ -37,15 +37,15 @@ make clean            # remove dist/ and coverage/
 
 ## Layout
 
-| Path | Purpose |
-| --- | --- |
-| `pkg/ktp` | Public Go result contract (fields, statuses, warnings). |
-| `internal/{image,detection,recognition,parser,validation,pipeline}` | Go logic packages; interfaces only in Phase 1. |
-| `cmd/wasm` | Browser adapter, build tag `js && wasm`; the only `syscall/js` user. |
-| `cmd/native` | Optional native build entry stub. |
-| `packages/js` | `@internal/ktp-ocr` TypeScript SDK (API stub; `NOT_IMPLEMENTED`). |
-| `models/` | Manifest only; binaries never in Git. |
-| `scripts/` | Supply-chain and docs checks. |
-| `docs/` | Architecture, security, privacy, pipeline, model and dev guides; ADRs. |
+| Path                                                                | Purpose                                                                |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `pkg/ktp`                                                           | Public Go result contract (fields, statuses, warnings).                |
+| `internal/{image,detection,recognition,parser,validation,pipeline}` | Go logic packages; interfaces only in Phase 1.                         |
+| `cmd/wasm`                                                          | Browser adapter, build tag `js && wasm`; the only `syscall/js` user.   |
+| `cmd/native`                                                        | Optional native build entry stub.                                      |
+| `packages/js`                                                       | `@internal/ktp-ocr` TypeScript SDK (API stub; `NOT_IMPLEMENTED`).      |
+| `models/`                                                           | Manifest only; binaries never in Git.                                  |
+| `scripts/`                                                          | Supply-chain and docs checks.                                          |
+| `docs/`                                                             | Architecture, security, privacy, pipeline, model and dev guides; ADRs. |
 
 More: `CONTRIBUTING.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md`.

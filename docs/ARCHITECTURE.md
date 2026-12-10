@@ -16,10 +16,12 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
   detection, alignment, text-box postprocessing), `recognition` (CTC decode),
   `parser` (text to KTP fields), `validation` (NIK structure, dates, region
   codes), `pipeline` (orchestration). The pipeline depends only on:
+
   ```go
   type Detector interface   { Detect(ctx context.Context, in Tensor) (Tensor, error) }
   type Recognizer interface { Recognize(ctx context.Context, in Tensor) (Tensor, error) }
   ```
+
   Exact signatures, tensor shape and batching are Phase 1 contracts and may
   change before implementation exists (ADR-0001, once written). Pre/post
   processing stays in Go; only the neural forward pass crosses the boundary.

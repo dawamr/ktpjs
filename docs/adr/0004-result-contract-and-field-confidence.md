@@ -38,7 +38,6 @@ Adopt the spec §6 contract exactly:
   present. No document-level confidence in v1.
 - `Warning { code, message, field?, suggestion? }` with stable-by-convention
   codes. The initial seven codes, identical in Go and TS:
-
   1. `NIK_LENGTH`
   2. `NIK_REGION_UNKNOWN`
   3. `NIK_BIRTHDATE_INVALID`

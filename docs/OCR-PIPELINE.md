@@ -6,17 +6,17 @@ described as done anywhere else.
 
 ## Planned stages
 
-| # | Stage | Package | Phase | Status |
-| --- | --- | --- | --- | --- |
-| 1 | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image` | 2 | not yet implemented |
-| 2 | Preprocessing (alignment, field-region extraction) | `internal/image`, `internal/detection` | 2 | not yet implemented |
-| 3 | Document detection + text-box postprocessing | `internal/detection` | 4 | not yet implemented |
-| 4 | Text recognition (CTC decode) | `internal/recognition` | 4 | not yet implemented |
-| 5 | Parsing (text to KTP fields) | `internal/parser` | 2 | not yet implemented |
-| 6 | Validation (NIK structure, dates, region codes) | `internal/validation` | 2 | not yet implemented |
-| 7 | Pipeline orchestration behind `Detector`/`Recognizer` | `internal/pipeline` | 3–4 | interfaces only |
-| 8 | WASM bridge (Promise return, worker lifecycle) | `cmd/wasm` | 3 | stub only |
-| 9 | ONNX Runtime Web integration | adapter | 4 | not yet implemented |
+| #   | Stage                                                                  | Package                                | Phase | Status              |
+| --- | ---------------------------------------------------------------------- | -------------------------------------- | ----- | ------------------- |
+| 1   | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image`                       | 2     | not yet implemented |
+| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | not yet implemented |
+| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | not yet implemented |
+| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | not yet implemented |
+| 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | not yet implemented |
+| 6   | Validation (NIK structure, dates, region codes)                        | `internal/validation`                  | 2     | not yet implemented |
+| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | interfaces only     |
+| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | stub only           |
+| 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | not yet implemented |
 
 ## Stage details
 

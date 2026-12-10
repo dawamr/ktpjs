@@ -9,6 +9,7 @@ enforced by `scripts/check-pins.mjs`, Task 7).
 | Package        | Version | Justification                                                                                                                                                                  |
 | -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | @biomejs/biome | 2.6.10  | Formatter and linter for all TypeScript/JS in the repo (root `make lint`, `make fmt`); installed once at the root so every workspace package shares one config (`biome.json`). |
+| vitest         | 5.1.2   | Root-level test runner (`vitest.config.ts`, root `pnpm test`); shared by every workspace package via the pnpm store.                                                           |
 
 ## packages/js (`@internal/ktp-ocr`)
 

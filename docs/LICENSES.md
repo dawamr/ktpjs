@@ -10,47 +10,47 @@ _None (no third-party Go modules)._
 
 ## npm packages
 
-| Package | Version | License |
-| --- | --- | --- |
-| @biomejs/biome | 2.6.10 | MIT OR Apache-2.0 |
-| @biomejs/cli-darwin-arm64 | 2.6.10 | MIT OR Apache-2.0 |
-| @jridgewell/resolve-uri | 3.1.3 | MIT |
-| @jridgewell/sourcemap-codec | 1.6.0 | MIT |
-| @jridgewell/trace-mapping | 0.3.31 | MIT |
-| @oxc-project/types | 0.161.0 | MIT |
-| @rolldown/binding-darwin-arm64 | 1.4.0 | MIT |
-| @rolldown/pluginutils | 1.1.2 | MIT |
-| @types/chai | 5.2.3 | MIT |
-| @types/deep-eql | 4.0.2 | MIT |
-| @types/estree | 1.0.11 | MIT |
-| @vitest/mocker | 5.1.2 | MIT |
-| @vitest/spy | 5.1.2 | MIT |
-| assertion-error | 2.0.1 | MIT |
-| chai | 6.3.0 | MIT |
-| es-module-lexer | 2.3.2 | MIT |
-| estree-walker | 3.0.3 | MIT |
-| fdir | 6.5.0 | MIT |
-| fsevents | 2.3.3 | MIT |
-| magic-string | 1.4.5 | MIT |
-| nanoid | 3.3.20 | MIT |
-| obug | 3.0.0 | MIT |
-| picomatch | 4.0.7 | MIT |
-| postcss | 8.5.34 | MIT |
-| rolldown | 1.4.0 | MIT |
-| std-env | 4.3.0 | MIT |
-| tinybench | 6.2.5 | MIT |
-| tinyexec | 1.5.1 | MIT |
-| tinyglobby | 0.2.17 | MIT |
-| vite | 8.4.2 | MIT |
-| vitest | 5.1.2 | MIT |
-| why-is-node-running | 3.2.1 | MIT |
-| @typescript/typescript-darwin-arm64 | 7.0.2 | Apache-2.0 |
-| detect-libc | 2.1.2 | Apache-2.0 |
-| expect-type | 1.4.0 | Apache-2.0 |
-| typescript | 7.0.2 | Apache-2.0 |
-| lightningcss | 1.33.0 | MPL-2.0 |
-| lightningcss-darwin-arm64 | 1.33.0 | MPL-2.0 |
-| picocolors | 1.1.1 | ISC |
-| source-map-js | 1.3.0 | BSD-3-Clause |
+| Package                             | Version | License           |
+| ----------------------------------- | ------- | ----------------- |
+| @biomejs/biome                      | 2.6.10  | MIT OR Apache-2.0 |
+| @biomejs/cli-darwin-arm64           | 2.6.10  | MIT OR Apache-2.0 |
+| @jridgewell/resolve-uri             | 3.1.3   | MIT               |
+| @jridgewell/sourcemap-codec         | 1.6.0   | MIT               |
+| @jridgewell/trace-mapping           | 0.3.31  | MIT               |
+| @oxc-project/types                  | 0.161.0 | MIT               |
+| @rolldown/binding-darwin-arm64      | 1.4.0   | MIT               |
+| @rolldown/pluginutils               | 1.1.2   | MIT               |
+| @types/chai                         | 5.2.3   | MIT               |
+| @types/deep-eql                     | 4.0.2   | MIT               |
+| @types/estree                       | 1.0.11  | MIT               |
+| @vitest/mocker                      | 5.1.2   | MIT               |
+| @vitest/spy                         | 5.1.2   | MIT               |
+| assertion-error                     | 2.0.1   | MIT               |
+| chai                                | 6.3.0   | MIT               |
+| es-module-lexer                     | 2.3.2   | MIT               |
+| estree-walker                       | 3.0.3   | MIT               |
+| fdir                                | 6.5.0   | MIT               |
+| fsevents                            | 2.3.3   | MIT               |
+| magic-string                        | 1.4.5   | MIT               |
+| nanoid                              | 3.3.20  | MIT               |
+| obug                                | 3.0.0   | MIT               |
+| picomatch                           | 4.0.7   | MIT               |
+| postcss                             | 8.5.34  | MIT               |
+| rolldown                            | 1.4.0   | MIT               |
+| std-env                             | 4.3.0   | MIT               |
+| tinybench                           | 6.2.5   | MIT               |
+| tinyexec                            | 1.5.1   | MIT               |
+| tinyglobby                          | 0.2.17  | MIT               |
+| vite                                | 8.4.2   | MIT               |
+| vitest                              | 5.1.2   | MIT               |
+| why-is-node-running                 | 3.2.1   | MIT               |
+| @typescript/typescript-darwin-arm64 | 7.0.2   | Apache-2.0        |
+| detect-libc                         | 2.1.2   | Apache-2.0        |
+| expect-type                         | 1.4.0   | Apache-2.0        |
+| typescript                          | 7.0.2   | Apache-2.0        |
+| lightningcss                        | 1.33.0  | MPL-2.0           |
+| lightningcss-darwin-arm64           | 1.33.0  | MPL-2.0           |
+| picocolors                          | 1.1.1   | ISC               |
+| source-map-js                       | 1.3.0   | BSD-3-Clause      |
 
 License detection is best-effort; consult each project for authoritative terms.
