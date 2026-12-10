@@ -215,6 +215,7 @@ func TestAddNIKConsistencyWarningsNoWarning(t *testing.T) {
 		{"unparseable dob", "1101010101010001", "1 Januari 2001", "LAKI-LAKI"},
 		{"unparseable dob format", "1101010101010001", "2001-01-01", "LAKI-LAKI"},
 		{"unknown gender value", "1101010101010001", "01-01-2001", "WANITA"},
+		{"space gender male nik", "1101010101010001", "01-01-2001", "LAKI LAKI"},
 		{"century-ambiguous year match", "1101010101010001", "01-01-1901", "LAKI-LAKI"},
 	}
 	for _, tc := range cases {
@@ -225,6 +226,22 @@ func TestAddNIKConsistencyWarningsNoWarning(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAddNIKConsistencyWarningsSpaceGender(t *testing.T) {
+	t.Run("male NIK no warning", func(t *testing.T) {
+		warnings := AddNIKConsistencyWarnings(fieldsFor("1101010101010001", "01-01-2001", "LAKI LAKI"))
+		if len(warnings) != 0 {
+			t.Fatalf("got %d warnings, want none: %v", len(warnings), warnings)
+		}
+	})
+	t.Run("female NIK mismatch", func(t *testing.T) {
+		fields := fieldsFor("1101014101010001", "01-01-2001", "LAKI LAKI")
+		warnings := AddNIKConsistencyWarnings(fields)
+		if len(warnings) != 1 || warnings[0].Code != ktp.WarningNIKGender {
+			t.Fatalf("got %v, want one NIK_GENDER_MISMATCH", warnings)
+		}
+	})
 }
 
 func TestAddNIKConsistencyWarningsPreservesFields(t *testing.T) {

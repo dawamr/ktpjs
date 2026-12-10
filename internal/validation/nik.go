@@ -60,9 +60,6 @@ func ValidateNIK(raw string) (NIKDetails, []ktp.Warning) {
 	}
 
 	day, month, year := raw[6:8], raw[8:10], raw[10:12]
-	serial, serialErr := strconv.Atoi(raw[12:16])
-	_ = serial
-	_ = serialErr
 
 	dayNum, err := strconv.Atoi(day)
 	if err != nil {
@@ -224,6 +221,12 @@ var knownGenderValues = map[string]bool{
 	"perempuan": true,
 }
 
+// genderKey canonicalizes a gender string to a single comparison key so
+// hyphen and space variants ("laki-laki", "laki laki") compare equal.
+func genderKey(s string) string {
+	return strings.ReplaceAll(strings.ToLower(strings.Join(strings.Fields(s), " ")), " ", "-")
+}
+
 // genderMismatch reports whether an extracted jenisKelamin value disagrees
 // with the NIK gender. Unknown values never disagree.
 func genderMismatch(nikGender, value string) bool {
@@ -231,7 +234,7 @@ func genderMismatch(nikGender, value string) bool {
 	if !knownGenderValues[normalized] {
 		return false
 	}
-	return normalized != strings.ToLower(nikGender)
+	return genderKey(normalized) != genderKey(nikGender)
 }
 
 // appendFieldWarning appends w to the field's warnings in the map, keeps
