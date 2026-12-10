@@ -77,6 +77,16 @@ test-wasm-spike:
 	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" dist/spike/wasm_exec.js
 	cd packages/js/test/wasm-spike && WASM_SPIKE_WASM=$(CURDIR)/dist/spike/ktp-spike.wasm WASM_SPIKE_WASM_EXEC=$(CURDIR)/dist/spike/wasm_exec.js $(NODE) --test
 
+# Task 6: browser/Worker smoke test. Unattended: builds the spike wasm, serves
+# dist/spike on 127.0.0.1 with Node built-ins, drives an already-installed
+# Chrome/Chromium headless shell (no new dependency; SPIKE_BROWSER_BIN to
+# override), waits for the page's JSON results, exits nonzero on failure.
+.PHONY: test-wasm-browser
+test-wasm-browser:
+	mkdir -p dist/spike
+	GOOS=js GOARCH=wasm $(GO) build -o dist/spike/ktp-spike.wasm ./cmd/wasm/spike
+	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" dist/spike/wasm_exec.js
+	$(NODE) packages/js/test/wasm-spike/browser-run.mjs
 .PHONY: clean
 clean:
 	rm -rf dist

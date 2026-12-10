@@ -55,7 +55,7 @@ Added `lifecycle.go` (untagged pure helpers), `lifecycle_js_wasm.go` (tagged sce
 - `lifecycle-race-cancel-resolve` / `lifecycle-race-cancel-reject` exit 0: cancel at 50ms beats a JS timer settling at 200ms; late settle fires exactly once (`lateSettles=1`), Go no longer observes it (`guardAttempts=0`). Race margin is 50ms vs 200ms (margin-based, not deterministic); explicit ordering is available via the `__ktpLateSettle` pattern.
 - `lifecycle-abort-signal` exit 0: `{"counts":{"signalSeen":1,"abortedObserved":1,"guardAttempts":0}}` — Go maps ctx to a JS `AbortController`/`AbortSignal` and passes the signal to the runner; the abortable fake runner observes the abort and settles early. **Race finding:** ctx.Done and the abort rejection race for Go's select; on this run ctx.Done won, so callbacks were released before the abort rejection landed (`guardAttempts=0`). Either terminal path is legitimate; the probe accepts both and records which occurred. Cooperative cancellation is demonstrated end to end (runner saw the signal, aborted, and settled); non-cooperative (unabortable) runners are only abandoned, never interrupted.
 - `lifecycle-goroutine-accounting` exit 0: `{"counts":{"spawned":16,"exited":16,"leaked":0,"runnerCalls":8,"numGoroutineBefore":1,"numGoroutineAfter":2}}` — 16 tracked call goroutines (8 normal + 8 pre-cancelled) all exit; no leak. `runtime.NumGoroutine` went 1 → 2 (+1, inside the probe's tolerance of 2): wasm runtime goroutines (timer/event-loop management) are not attributable to calls; the method counts only explicitly tracked goroutines for leak accounting.
-- `lifecycle-worker-terminate` (Node-only, `worker_threads`; the browser analog is a real Web Worker, Task 6): Go starts a call on a never-settling Promise, reports `blocked:true`, and parks (`select{}`); the parent terminates the worker mid-call, survives, and a fresh worker runs a clean call (`ok:true`) afterwards. **Node 26 finding:** `postMessage` to a terminated worker neither throws nor emits an `error` event — it is silently dropped. There is no resurrection path; a new call requires a new worker/Go instance. The terminated instance cannot report its own goroutine/memory state; reclamation is observable only from the parent (worker thread gone), which is the documented limitation.
+- `lifecycle-worker-terminate` (Node `worker_threads` + browser Web Worker, Task 6): Go starts a call on a never-settling Promise, reports `blocked:true`, and parks (`select{}`); the parent terminates the worker mid-call, survives, and a fresh worker runs a clean call (`ok:true`) afterwards. **Node 26 / Chrome 159 finding:** `postMessage` to a terminated worker neither throws nor emits an `error` event — it is silently dropped. There is no resurrection path; a new call requires a new worker/Go instance. The terminated instance cannot report its own goroutine/memory state; reclamation is observable only from the parent (worker thread gone), which is the documented limitation.
 
 Conclusions so far (owner-review evidence, not a decision): cancellation is signalling only. `ctx.Done()` returns promptly, releases callbacks, and leaves unabortable JS Promises pending with no leak of tracked goroutines. Cooperative cancellation via AbortSignal works when the runner observes the signal, but Go's ctx.Done path can win the race and release callbacks before the cooperative settlement lands. Worker termination cleanly kills the Go instance; only a fresh instance can serve later calls.
 
@@ -86,7 +86,7 @@ Added `safety.go` (untagged pure helpers), `safety_js_wasm.go` (tagged scenarios
 
 Conclusions so far (owner-review evidence, not a decision): wrong-goroutine `syscall/js` access is safe on the single-threaded wasm runtime. Blocking inside a callback awaiting the event loop is a fatal, runtime-detected deadlock (crash, not hang). Panic containment requires a recover inside the callback body. Error mapping keeps cause and category for both `Error` and non-Error rejections. Malformed resolutions are the one uncontrolled gap: silent empty output or a panic instead of a controlled error.
 
-Not covered here: tensor copies and memory measurement (Task 5); browser/Worker verification is Task 6 (optional, not run).
+Not covered here: tensor copies and memory measurement (Task 5); browser/Worker verification is Task 6 (run: see below).
 
 ## Task 5 — Tensor copy and repeated-call measurements (2026-12-10)
 
@@ -134,9 +134,97 @@ Observation: Go's wasm memory grows once for the working set (75 MiB → 264 MiB
 
 Typed-array copies via `js.CopyBytesToJS`/`js.CopyBytesToGo` are byte-for-byte correct at all probe sizes and ~2 orders of magnitude cheaper per MiB than element-wise conversion. Fixed call overhead is tens of microseconds. 25 repeated large calls show no Go-side growth and full verification; Go's wasm memory never shrinks after large tensors within a process lifetime. Largest measured gap to production: these are synthetic tensors and a fake runner on Node; no browser, no real model, no real KTP input, no extrapolation made.
 
-## Task 6 — Optional browser/Worker smoke test: NOT RUN (2026-12-10)
+## Task 6 — Browser/Worker smoke test: RUN (2026-12-10)
 
-No suitable installed browser automation path was available without adding a dependency, which the plan forbids. **No browser evidence exists.** All evidence in this README is Node-only (Node `worker_threads` is not a browser Web Worker). Nothing here is generalized to a browser matrix; the ADR-0001 addendum records the browser Worker analog as INCONCLUSIVE.
+Re-ran the spike probes in a real browser engine with the Go WASM inside a real
+Web Worker (plan Task 6, owner-required before approving approach B). No new
+dependency: a static page plus a Node built-ins HTTP server bound to
+127.0.0.1; the driving browser is an already-installed Chrome for Testing
+headless shell located on disk (override with `SPIKE_BROWSER_BIN`). Nothing
+leaves 127.0.0.1; no CDN, model, or real OCR; `dummy-sample-ktp/` unused.
+
+**Environment (recorded from the page):** HeadlessChrome/159.0.8154.6 (Chrome
+for Testing headless shell, ms-playwright cache build 1255), macOS/arm64, 10
+cores; Go `go1.25.1` spike wasm; `wasm_exec.js` copied from the Go toolchain.
+**Command:** `make test-wasm-browser` (unattended; server + browser + result
+collection). Three full runs, all 27/27 probes passing. Raw per-probe output:
+`dist/spike/browser-results.jsonl` (one JSON line per probe, regenerated each
+run; a copy of the canonical run is `dist/spike/browser-results-run2.jsonl`);
+browser console (Go stderr, fatal texts) in `dist/spike/browser-console.log`.
+
+Files (all **THROWAWAY**): `packages/js/test/wasm-spike/browser-worker.html`
+(static page, runs every probe in a fresh Web Worker, POSTs JSON results),
+`browser-worker.mjs` (worker entry: `importScripts("wasm_exec.js")`, installs
+the same fake-runner behaviors as `runner.mjs`, loads
+`/spike/ktp-spike.wasm`, runs one scenario, reports via `postMessage`),
+`browser-server.mjs` (Node built-ins only: static routes with explicit MIME
+types, `application/wasm` for the wasm; collects POSTed JSON into
+`dist/spike/browser-results.jsonl`; manual mode: `node
+packages/js/test/wasm-spike/browser-server.mjs` then open the printed URL),
+`browser-run.mjs` (unattended driver: starts the server, launches the
+headless shell, waits for the page's `done` report, exits nonzero on any
+failure). Make target: `test-wasm-browser`.
+
+Per-probe results (one fresh Web Worker per scenario; same Go probes and fake
+runner semantics as the Node harness; status counts PASS /
+EXPECTED-FAIL / EXPECTED-FATAL):
+
+| Probe                                       | Result         | Raw outcome (browser)                                                                                                                                                        |
+| ------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bridge-resolve`                            | PASS           | `output:[2,4,6,8]`, settleAttempts 1, microtaskChecks 1                                                                                                                      |
+| `bridge-reject`                             | EXPECTED-FAIL  | `bridge: promise rejected with string reason: fake runner: string rejection`, settleAttempts 1                                                                               |
+| `bridge-sync-throw`                         | EXPECTED-FAIL  | `bridge: recovered JS exception: JavaScript error: fake runner: sync throw`, settleAttempts 0                                                                                |
+| `bridge-concurrent`                         | PASS           | calls 8, settled 8                                                                                                                                                           |
+| `bridge-nested`                             | PASS           | outer `[14,14,14,14]`, nestedCalls 1, nested `[6,6,6,6]`                                                                                                                     |
+| `bridge-timeout`                            | PASS           | 5s bounded abandonment, event loop progressed                                                                                                                                |
+| `bridge-callback-release`                   | PASS           | reuseCalls 5; released re-invocation returned normally (silent no-op)                                                                                                        |
+| `lifecycle-cancel-before`                   | PASS           | runner never invoked on pre-cancelled ctx                                                                                                                                    |
+| `lifecycle-cancel-pending`                  | PASS           | cancel returned in 2 ms; lateSettles 1, guardAttempts 0                                                                                                                      |
+| `lifecycle-race-cancel-resolve` / `-reject` | PASS           | cancel at 50 ms wins vs 200 ms timer; lateSettles 1, guardAttempts 0                                                                                                         |
+| `lifecycle-abort-signal`                    | PASS           | signalSeen 1, abortedObserved 1, cooperative cancellation                                                                                                                    |
+| `lifecycle-goroutine-accounting`            | PASS           | spawned 16, exited 16, leaked 0                                                                                                                                              |
+| `safety-wrong-goroutine`                    | PASS           | 8 batches / 16 ops, failures 0, all in 4 ms                                                                                                                                  |
+| `safety-reject-error`                       | PASS           | Error reason keeps category + message                                                                                                                                        |
+| `safety-malformed`                          | EXPECTED-FAIL  | same adapter gap as Node: null/string → `undetected-empty`, object → panic (`Value.Int on undefined`)                                                                        |
+| `safety-panic-recovered`                    | PASS           | recover inside callback body; instance alive and serving                                                                                                                     |
+| `safety-promise-callback`                   | PASS           | JS→Go→JS nested await works                                                                                                                                                  |
+| `memory-integrity`                          | PASS           | byte-for-byte at 1 KiB / 1 MiB / 16 MiB / 64 MiB (typedMs 2.0 / 19.7 / 216.7 / 874.7 ms)                                                                                     |
+| `memory-benchmark`                          | PASS           | fixed overhead mean 0.036 ms (n=100; medians 0: ms-resolution timer); boundary copies ~0.100-0.106 ms/MiB at 1-64 MiB; element-wise 36.0-102.2 ms/MiB                        |
+| `memory-repeat-growth`                      | PASS           | 25/25 × 64 MiB verified; wasm 75,497,472 → 276,824,064 bytes, flat after call 1, never shrinks after GC                                                                      |
+| `memory-repeat-retain`                      | PASS           | 50 × 16 MiB, 50 retained in JS; wasm/Go flat                                                                                                                                 |
+| `bridge-panic` (worker)                     | EXPECTED-FATAL | Go instance exits (`panic: bridge: deliberate probe panic inside settlement callback`, exit code 2 in console); **worker thread stays alive until the parent terminates it** |
+| `safety-deadlock` (worker)                  | EXPECTED-FATAL | `fatal error: all goroutines are asleep - deadlock!` in console, exit code 2; same worker-thread behavior                                                                    |
+| `lifecycle-block-terminate`                 | PASS           | worker terminated mid-call; `postMessage` to terminated worker silently dropped (no throw, no error event); page loop lag 0 ms; fresh worker served a clean call             |
+| `safety-deadlock-page-survives`             | PASS           | after the fatal deadlock the page stayed responsive (loop lag 0 ms) and a fresh worker settled a call                                                                        |
+| `main-thread-responsiveness`                | PASS           | 10 s window while the worker ran the full memory-benchmark: 602 rAF frames, max gap 23.2 ms, p95 20.2 ms, max setTimeout drift 5.2 ms (399 samples)                          |
+
+Browser vs Node differences observed (single browser; nothing extrapolated):
+
+1. **Fatal Go errors do not kill a browser worker thread.** In Node the
+   process exits with code 2; in a Web Worker `go.exit` only warns
+   (`console.warn("exit code:", 2)`) and `go.run()` resolves. The parent must
+   terminate the worker itself. The Go instance is dead either way; the
+   "one instance per worker, no resurrection" rule is unchanged, but a
+   production adapter cannot rely on worker-thread death as the failure
+   signal — it must watch the Go instance (e.g. an exit hook) instead.
+2. **Worker termination mid-call behaves like Node `worker_threads`:** the
+   page survives, posting to the terminated worker is silently dropped, and a
+   fresh worker serves later calls.
+3. **Main-thread responsiveness is unaffected by heavy Go work in a worker**
+   (max frame gap 23.2 ms during the 64 MiB benchmark; the 19-23 ms gaps match
+   the 60 Hz frame budget, and event-loop timer drift stayed ≤ 5.2 ms).
+4. **Copy-cost numbers are slightly higher than Node** (boundary ~0.10
+   vs ~0.07 ms/MiB; element-wise ~36 vs ~39.5 ms/MiB at 1 MiB) but same order
+   of magnitude and same conclusion: typed-array copies, not element-wise.
+5. Everything else (settlement semantics, release semantics, cancellation
+   races, goroutine accounting, malformed-result gap) matched the Node
+   outcomes exactly.
+
+Limitations: one browser, one version, one machine (HeadlessChrome 159,
+macOS/arm64); headless shell, not a headed browser; fake runner and synthetic
+tensors; timing uses the same `time.Now()`/`performance.now()` clocks with
+sub-millisecond medians reported as 0. No claim about any other browser,
+browser version, or headed mode.
 
 ## Task 7 — ADR-0001 evidence addendum, classification, stop gate (2026-12-10)
 
