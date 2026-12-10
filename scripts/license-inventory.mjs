@@ -3,7 +3,7 @@
 // Run via `make licenses`. Regenerated file is committed.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,7 +19,10 @@ function goModules() {
   }
   // go list -m -json emits a stream of concatenated JSON objects.
   const mods = [];
-  let depth = 0, start = -1, inStr = false, esc = false;
+  let depth = 0,
+    start = -1,
+    inStr = false,
+    esc = false;
   for (let i = 0; i < raw.length; i++) {
     const c = raw[i];
     if (inStr) {
@@ -29,17 +32,24 @@ function goModules() {
       continue;
     }
     if (c === '"') inStr = true;
-    else if (c === '{') { if (depth === 0) start = i; depth++; }
-    else if (c === '}') {
+    else if (c === '{') {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (c === '}') {
       depth--;
-      if (depth === 0 && start >= 0) { mods.push(JSON.parse(raw.slice(start, i + 1))); start = -1; }
+      if (depth === 0 && start >= 0) {
+        mods.push(JSON.parse(raw.slice(start, i + 1)));
+        start = -1;
+      }
     }
   }
-  return mods.filter((m) => !m.Main && m.Path && m.Version).map((m) => ({
-    name: m.Path,
-    version: m.Version,
-    license: goLicense(m) ?? 'unknown',
-  }));
+  return mods
+    .filter((m) => !m.Main && m.Path && m.Version)
+    .map((m) => ({
+      name: m.Path,
+      version: m.Version,
+      license: goLicense(m) ?? 'unknown',
+    }));
 }
 
 // Best-effort: look for a LICENSE file in the module cache directory.
@@ -49,9 +59,13 @@ function goLicense(mod) {
   for (const n of names) {
     try {
       const text = readFileSync(join(mod.Dir, n), 'utf8');
-      const m = text.match(/(?:^|\n)(?:Apache License|MIT License|BSD \d-Clause|Mozilla Public License|ISC License|GNU General Public License|The Unlicense)/i);
+      const m = text.match(
+        /(?:^|\n)(?:Apache License|MIT License|BSD \d-Clause|Mozilla Public License|ISC License|GNU General Public License|The Unlicense)/i,
+      );
       return m ? m[0].trim() : 'custom (see module LICENSE file)';
-    } catch { /* try next name */ }
+    } catch {
+      /* try next name */
+    }
   }
   return null;
 }
@@ -59,7 +73,11 @@ function goLicense(mod) {
 function npmPackages() {
   let raw;
   try {
-    raw = execFileSync('pnpm', ['licenses', 'list', '--json'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    raw = execFileSync('pnpm', ['licenses', 'list', '--json'], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
   } catch (err) {
     console.warn(`warning: pnpm licenses list failed: ${err.message}`);
     return [];
@@ -67,7 +85,7 @@ function npmPackages() {
   const parsed = JSON.parse(raw);
   const entries = Array.isArray(parsed) ? parsed : Object.values(parsed).flat();
   return entries
-    .filter((e) => e && e.name)
+    .filter((e) => e?.name)
     .map((e) => ({
       name: e.name,
       version: Array.isArray(e.versions) ? e.versions.join(', ') : String(e.versions ?? 'unknown'),

@@ -40,7 +40,9 @@ function validateEntry(entry, index) {
   }
 
   if (!isSafeRelativeFile(entry.file)) {
-    errors.push(at('"file" must be a flat relative filename (no "/", "\\", "..", or absolute path)'));
+    errors.push(
+      at('"file" must be a flat relative filename (no "/", "\\", "..", or absolute path)'),
+    );
   }
 
   if (typeof entry.sha256 !== 'string' || !SHA256_RE.test(entry.sha256)) {

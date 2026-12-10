@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { validateManifest } from '../../scripts/lib/manifest.mjs';
 import { fetchOne } from '../../scripts/fetch-models.mjs';
+import { validateManifest } from '../../scripts/lib/manifest.mjs';
 
 const validEntry = {
   id: 'det-ppocr-v1',
@@ -113,7 +113,7 @@ describe('fetchOne', () => {
     };
   }
 
-  function res({ status = 200, ok = status < 400, data = body, headers = {} } = {}) {
+  function res({ status = 200, ok = status < 400, data = body } = {}) {
     return {
       ok,
       status,
@@ -133,10 +133,10 @@ describe('fetchOne', () => {
     // downgrades; simulate by returning the redirect response it would
     // have refused, and assert the option was requested.
     await expect(
-      fetchOne(
-        entry,
-        { fetchImpl: fakeFetch(res({ status: 302, ok: false }), captured), destDir: dir },
-      ),
+      fetchOne(entry, {
+        fetchImpl: fakeFetch(res({ status: 302, ok: false }), captured),
+        destDir: dir,
+      }),
     ).rejects.toThrow(/HTTP 302/);
     expect(captured[0].init).toMatchObject({ redirect: 'error' });
   });

@@ -18,7 +18,11 @@ const GIT_SHA_RE = /^[0-9a-f]{40}$/i;
 
 // A git ref is exact when it is a semver tag (optionally `v`-prefixed) or a full sha.
 function isExactGitRef(ref) {
-  return GIT_SHA_RE.test(ref) || EXACT_SEMVER_RE.test(ref) || (ref[0] === 'v' && EXACT_SEMVER_RE.test(ref.slice(1)));
+  return (
+    GIT_SHA_RE.test(ref) ||
+    EXACT_SEMVER_RE.test(ref) ||
+    (ref[0] === 'v' && EXACT_SEMVER_RE.test(ref.slice(1)))
+  );
 }
 
 function isFloating(version, name) {

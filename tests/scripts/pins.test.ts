@@ -1,8 +1,9 @@
 // Task 7 step 1: failing tests for findFloatingRanges and check-pins.
-import { describe, expect, it } from 'vitest';
+
 import { execFileSync } from 'node:child_process';
-import { join, dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
 import { findFloatingRanges } from '../../scripts/lib/pins.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
