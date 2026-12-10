@@ -1,0 +1,26 @@
+{
+  "name": "@internal/ktp-ocr",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-local KTP OCR SDK: TypeScript surface over the Go/WASM core.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
