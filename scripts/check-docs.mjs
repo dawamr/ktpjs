@@ -1,7 +1,7 @@
 // Task 8: documentation-set checker. Exits 0 when every required doc exists
 // and the content rules hold; prints problems and exits 1 otherwise.
 // Task 9 extends this with the ADR section checks.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,6 +18,70 @@ const REQUIRED = [
 ];
 
 const BANNED = /verified identity|identity verification/i;
+
+const ADR_HEADING_ORDER = [
+  'Status',
+  'Context',
+  'Decision',
+  'Alternatives',
+  'Consequences',
+  'Unresolved risks',
+  'Revisit criteria',
+];
+
+function checkAdrs(rootDir, problems) {
+  const adrDir = join(rootDir, 'docs', 'adr');
+  if (!existsSync(adrDir)) {
+    problems.push('missing: docs/adr/');
+    return;
+  }
+  for (let n = 1; n <= 4; n++) {
+    const prefix = `000${n}`;
+    const files = readdirSync(adrDir).filter((f) => f.startsWith(`${prefix}-`) && f.endsWith('.md'));
+    if (files.length !== 1) {
+      problems.push(`docs/adr: expected exactly one ADR ${prefix}, found ${files.length}`);
+      continue;
+    }
+    const rel = `docs/adr/${files[0]}`;
+    const lines = readFileSync(join(adrDir, files[0]), 'utf8')
+      .split('\n')
+      .map((l) => l.trim());
+    const idx = ADR_HEADING_ORDER.map((h) => lines.indexOf(`## ${h}`));
+    idx.forEach((i, j) => {
+      if (i < 0) problems.push(`${rel}: missing heading "## ${ADR_HEADING_ORDER[j]}"`);
+    });
+    const present = idx.filter((i) => i >= 0);
+    const sorted = [...present].sort((a, b) => a - b);
+    if (present.length === idx.length && present.join() !== sorted.join()) {
+      problems.push(`${rel}: headings out of order`);
+    }
+    if (idx[0] >= 0) {
+      const statusBlock = lines.slice(idx[0] + 1, idx[0] + 4).join('\n');
+      if (!/Proposed/.test(statusBlock)) {
+        problems.push(`${rel}: Status is not "Proposed"`);
+      }
+    }
+    if (n === 1) {
+      const text = lines.join('\n').toLowerCase();
+      for (const term of ['deadlock', 'fallback', 'goroutine lifecycle', 'promise resolve', 'worker termination']) {
+        if (!text.includes(term)) problems.push(`${rel}: missing "${term}"`);
+      }
+    }
+  }
+  const warningCodes = join(rootDir, 'tests', 'contract', 'warning-codes.json');
+  if (existsSync(warningCodes)) {
+    const files = existsSync(adrDir)
+      ? readdirSync(adrDir).filter((f) => f.startsWith('0004-') && f.endsWith('.md'))
+      : [];
+    if (files.length === 1) {
+      const rel = `docs/adr/${files[0]}`;
+      const text = readFileSync(join(adrDir, files[0]), 'utf8');
+      for (const code of JSON.parse(readFileSync(warningCodes, 'utf8'))) {
+        if (!text.includes(code)) problems.push(`${rel}: missing warning code ${code}`);
+      }
+    }
+  }
+}
 
 export function checkDocs(rootDir) {
   const problems = [];
@@ -47,6 +111,7 @@ export function checkDocs(rootDir) {
       problems.push('docs/OCR-PIPELINE.md: missing "not yet implemented"');
     }
   }
+  checkAdrs(rootDir, problems);
   return problems;
 }
 

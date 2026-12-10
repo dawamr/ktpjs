@@ -1,7 +1,7 @@
 // Task 8 step 1: failing tests for check-docs and the documentation set.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,16 @@ const REQUIRED = [
   'docs/MODEL-MANAGEMENT.md',
   'docs/DEVELOPMENT.md',
   'docs/DEPENDENCIES.md',
+];
+
+const ADR_HEADINGS = [
+  'Status',
+  'Context',
+  'Decision',
+  'Alternatives',
+  'Consequences',
+  'Unresolved risks',
+  'Revisit criteria',
 ];
 
 describe('checkDocs', () => {
@@ -61,6 +71,58 @@ describe('documentation content', () => {
           expect(line).toMatch(/\bnot\b|\bnever\b/i);
         }
       }
+    }
+  });
+});
+
+describe('ADR checks', () => {
+  it('checkDocs reports every ADR missing on an empty temp dir', () => {
+    const empty = mkdtempSync(join(tmpdir(), 'docs-'));
+    try {
+      const problems = checkDocs(empty);
+      expect(problems).toContain('missing: docs/adr/');
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
+  });
+
+  it.each([1, 2, 3, 4])('ADR-000%d has all seven headings in order and Status: Proposed', (n) => {
+    const files = readdirSync(join(root, 'docs', 'adr')).filter((f) => f.startsWith(`000${n}`));
+    expect(files).toHaveLength(1);
+    const lines = readFileSync(join(root, 'docs', 'adr', files[0]), 'utf8')
+      .split('\n')
+      .map((l) => l.trim());
+    const headingIdx = ADR_HEADINGS.map((h) => lines.indexOf(`## ${h}`));
+    for (const idx of headingIdx) {
+      expect(idx).toBeGreaterThanOrEqual(0);
+    }
+    const sorted = [...headingIdx].sort((a, b) => a - b);
+    expect(headingIdx).toEqual(sorted);
+    const statusIdx = headingIdx[0];
+    expect(lines.slice(statusIdx + 1, statusIdx + 4).join('\n')).toMatch(/Proposed/);
+  });
+
+  it('ADR-0001 covers the async-bridge spike checklist and the fallback rule', () => {
+    const files = readdirSync(join(root, 'docs', 'adr')).filter((f) => f.startsWith('0001'));
+    const text = readFileSync(join(root, 'docs', 'adr', files[0]), 'utf8').toLowerCase();
+    for (const term of [
+      'goroutine lifecycle',
+      'promise resolve/reject:',
+      'callbacks',
+      'worker termination',
+      'deadlock',
+      'fallback',
+    ]) {
+      expect(text).toContain(term.toLowerCase());
+    }
+  });
+
+  it('ADR-0004 lists every warning code from tests/contract/warning-codes.json', () => {
+    const codes = JSON.parse(readFileSync(join(root, 'tests', 'contract', 'warning-codes.json'), 'utf8'));
+    const files = readdirSync(join(root, 'docs', 'adr')).filter((f) => f.startsWith('0004'));
+    const text = readFileSync(join(root, 'docs', 'adr', files[0]), 'utf8');
+    for (const code of codes) {
+      expect(text).toContain(code);
     }
   });
 });
