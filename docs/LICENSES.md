@@ -14,6 +14,7 @@ _None (no third-party Go modules)._
 | ----------------------------------- | ------- | ----------------- |
 | @biomejs/biome                      | 2.6.10  | MIT OR Apache-2.0 |
 | @biomejs/cli-darwin-arm64           | 2.6.10  | MIT OR Apache-2.0 |
+| @esbuild/darwin-arm64               | 0.28.2  | MIT               |
 | @jridgewell/resolve-uri             | 3.1.3   | MIT               |
 | @jridgewell/sourcemap-codec         | 1.6.0   | MIT               |
 | @jridgewell/trace-mapping           | 0.3.31  | MIT               |
@@ -28,6 +29,7 @@ _None (no third-party Go modules)._
 | assertion-error                     | 2.0.1   | MIT               |
 | chai                                | 6.3.0   | MIT               |
 | es-module-lexer                     | 2.3.2   | MIT               |
+| esbuild                             | 0.28.2  | MIT               |
 | estree-walker                       | 3.0.3   | MIT               |
 | fdir                                | 6.5.0   | MIT               |
 | fsevents                            | 2.3.3   | MIT               |

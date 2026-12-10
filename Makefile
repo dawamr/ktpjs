@@ -66,7 +66,7 @@ build-native:
 
 .PHONY: build-js
 build-js:
-	$(PNPM) --filter @internal/ktp-ocr exec tsc -p tsconfig.build.json
+	$(PNPM) --filter @internal/ktp-ocr run build
 
 # Task 4: Node integration test for the PRODUCTION wasm entry. Builds
 # dist/wasm/ktp-core.wasm + wasm_exec.js (same as build-wasm) and runs the

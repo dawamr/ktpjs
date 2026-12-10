@@ -71,14 +71,25 @@ export interface KtpResult {
 
 /** Options for createKtpOCR, spec §7. */
 export interface KtpOcrOptions {
-  /** Run inference in a Web Worker (planned Phase 5; stub rejects now). */
+  /**
+   * Run inference in a Web Worker. Phase 3 implements only worker mode:
+   * `worker: false` rejects with `KtpInitError` (main-thread execution is
+   * planned for a later phase).
+   */
   worker?: boolean;
   /** Self-hosted base path of the model assets. */
   modelPath: string;
-  /** `strict` refuses a model on SHA-256 mismatch. */
+  /**
+   * `strict` refuses the WASM on SHA-256 mismatch (fail closed). Default:
+   * `strict` when `wasmIntegrity.sha256` is provided, `off` otherwise.
+   */
   integrity?: 'strict' | 'off';
   /** Cancels initialization. */
   signal?: AbortSignal;
+  /** Self-hosted base path of `ktp-core.wasm` and `wasm_exec.js`. Default `/wasm/`. */
+  wasmPath?: string;
+  /** Optional SHA-256 (hex) of `ktp-core.wasm` for the WebCrypto integrity check. */
+  wasmIntegrity?: { sha256?: string };
 }
 
 /** Image inputs accepted by recognize(). */

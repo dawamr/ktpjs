@@ -1,3 +1,13 @@
-# packages/js/src
+TypeScript SDK source: `createKtpOCR`, `initialize`, `recognize`, `dispose`, input normalization, WASM loading, worker management, typed error classes. The only public surface consumers use.
 
-TypeScript SDK source: `createKtpOCR`, `initialize`, `recognize`, `dispose`, input normalization, WASM/ONNX init, worker management, typed error classes. The only public surface consumers use. (Phase 1 types/stubs land in Task 4.)
+Phase 3 layout:
+
+- `createKtpOCR.ts`: public constructor; `new KtpOcrImpl(options).initialize()`.
+- `ktpOcrImpl.ts`: the one `KtpOcr` implementation (classic Web Worker, pending-promise map, exactly-once settlement, `AbortSignal` -> `cancel` message with abandon semantics, `dispose()` terminates and rejects pending; init-settled abort listeners are removed so a post-ready abort cannot kill the worker; a worker crash terminates the worker and makes the instance unusable).
+- `worker.ts`: classic worker entry; `importScripts(wasm_exec.js)` (executed before the integrity check and outside its scope), integrity-checked WASM fetch (`redirect: 'error'`), `__ktpInit` with the Phase 3 fake runner, serves the protocol; concurrent second `init` is ignored.
+- `protocol.ts`: typed worker messages plus runtime guards.
+- `normalizeInput.ts`: File/Blob/ImageBitmap/HTMLCanvasElement -> ImageData (zero-size, >12 Mpixel (`MAX_IMAGE_PIXELS`), SVG by MIME/extension/content sniff, context-less and tainted canvases rejected; created ImageBitmaps are closed after use).
+- `wasmLoader.ts`: fetch (`redirect: 'error'`) + optional WebCrypto SHA-256 (`strict` fail-closed; strict without a hash is an init error; `off` skips).
+- `types.ts`: options/result contract; `errors.ts`: error hierarchy.
+
+Build (`pnpm --filter @internal/ktp-ocr run build`): `tsc -p tsconfig.build.json` emits declarations, then esbuild bundles `dist/worker.js` as a self-contained classic script (IIFE, platform browser) and `dist/index.js` as bundled ESM, so `new Worker(new URL('./worker.js', import.meta.url))` resolves to a loadable classic worker and native-ESM consumers need no bundler config.
