@@ -164,6 +164,109 @@ test('bridge-callback-release: released callback use is a controlled failure', {
   );
 });
 
+// ---- Task 4 probes: deadlock/re-entrancy and error containment ----
+
+test('safety-wrong-goroutine: js access from non-main goroutines is recorded', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'safety-wrong-goroutine']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  assert.equal(report.counts.failures, 0, 'no goroutine may fail a js call');
+  assert.deepEqual(report.output, [18, 18, 18, 18]);
+});
+
+test('safety-deadlock: blocking a js.FuncOf callback awaiting the event loop is fatal or bounded', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+  timeout: 30_000,
+}, () => {
+  const r = runRunner([
+    wasmArtifact,
+    wasmExec,
+    '--scenario',
+    'safety-deadlock',
+    '--timeout',
+    '8000',
+  ]);
+  assert.ok(
+    r.status === 1 || r.status === 124,
+    `expected crash or parent timeout, got exit ${r.status}\nstdout: ${r.stdout}\nstderr: ${r.stderr}`,
+  );
+  // Either the Go runtime detects the all-goroutines deadlock and crashes, or
+  // the parent timeout bounds the hang. Record which one occurred.
+  const crashed = /deadlock|panic|fatal/.test(`${r.stdout}\n${r.stderr}`);
+  const timedOut = r.status === 124 && /timeout/.test(r.stderr);
+  assert.ok(
+    crashed || timedOut,
+    `no deadlock evidence captured\nstdout: ${r.stdout}\nstderr: ${r.stderr}`,
+  );
+});
+
+test('safety-reject-error: Error rejection keeps cause and kind in the mapped error', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'safety-reject-error']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, 'mapping must succeed, the probe is not the caller');
+  assert.match(report.error, /promise rejected with error reason/);
+  assert.match(report.error, /fake runner: error rejection/);
+  assert.equal(report.counts.settleAttempts, 1);
+});
+
+test('safety-malformed: non-tensor resolutions are classified; silent empty output and panic fail', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'safety-malformed']);
+  const report = JSON.parse(r.stdout);
+  const classifications = report.detail.classifications;
+  assert.equal(
+    classifications.null,
+    'undetected-empty',
+    'resolve(null) must be recorded as undetected',
+  );
+  assert.equal(
+    classifications.object,
+    'panic',
+    'resolve({no length}) must be recorded as a callback panic',
+  );
+  assert.equal(
+    classifications.string,
+    'undetected-empty',
+    'resolve(text) must be recorded as undetected',
+  );
+  assert.equal(report.ok, false, 'undetected or panicking adapter must fail the probe');
+  assert.match(report.error, /not detected/);
+  assert.equal(r.status, 1, `expected exit 1\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+});
+
+test('safety-panic-recovered: recover inside the callback body keeps the instance alive', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'safety-panic-recovered']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  assert.match(report.error, /contained by recover/);
+  assert.deepEqual(
+    report.output,
+    [6, 6, 6, 6],
+    'bridge call must still settle after the recovered panic',
+  );
+});
+
+test('safety-promise-callback: Go callback returning a Promise is awaited by JS', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'safety-promise-callback']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  assert.equal(report.counts.probeRuns, 1, 'Go promise-returning callback must run exactly once');
+  assert.deepEqual(report.output, [10, 10, 10, 10], 'JS must await the Go-returned Promise value');
+});
+
 // ---- Task 3 probes: cancellation, AbortSignal, termination, goroutine lifecycle ----
 
 function lifecycleCounts(report) {
@@ -261,7 +364,11 @@ test('lifecycle-worker-terminate: parent survives terminate mid-call; dead runti
 }, async () => {
   const { Worker } = await import('node:worker_threads');
   const workerOptions = {
-    workerData: { wasmPath: wasmArtifact, wasmExecPath: wasmExec, scenario: 'lifecycle-block' },
+    workerData: {
+      wasmPath: wasmArtifact,
+      wasmExecPath: wasmExec,
+      scenario: 'lifecycle-block',
+    },
   };
   const blocked = await new Promise((resolve, reject) => {
     const w = new Worker(runner, workerOptions);
@@ -307,7 +414,11 @@ test('lifecycle-worker-terminate: parent survives terminate mid-call; dead runti
   assert.equal(deadError, null, 'postMessage to a terminated worker must be silently dropped');
 
   const fresh = new Worker(runner, {
-    workerData: { wasmPath: wasmArtifact, wasmExecPath: wasmExec, scenario: 'success' },
+    workerData: {
+      wasmPath: wasmArtifact,
+      wasmExecPath: wasmExec,
+      scenario: 'success',
+    },
   });
   const freshReport = await new Promise((resolve, reject) => {
     const watchdog = setTimeout(() => reject(new Error('fresh worker never reported')), 20_000);

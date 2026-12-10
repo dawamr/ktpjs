@@ -90,6 +90,10 @@ func main() {
 		}
 		return
 	}
+	if payload, ok := runSafetyScenario(scenario); ok {
+		report.Invoke(js.ValueOf(payload))
+		return
+	}
 	res := runScenario(scenario)
 	payload := map[string]any{
 		"scenario": res.Scenario,

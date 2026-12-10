@@ -9,6 +9,9 @@
 //            | lifecycle-race-cancel-resolve | lifecycle-race-cancel-reject
 //            | lifecycle-abort-signal | lifecycle-goroutine-accounting
 //            | lifecycle-block
+//            | safety-wrong-goroutine | safety-deadlock
+//            | safety-reject-error | safety-malformed
+//            | safety-panic-recovered | safety-promise-callback
 // Exit codes: 0 report.ok; 1 failure/missing artifact; 124 timeout.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -29,6 +32,7 @@ function installFakeRunner(scenario) {
     signalSeen: 0,
     abortedObserved: 0,
     lateSettles: 0,
+    eventLoopTurns: 0,
   };
   const lc = globalThis.__ktpLifecycle;
 
@@ -89,6 +93,30 @@ function installFakeRunner(scenario) {
     }
     if (scenario === 'lifecycle-block') {
       return new Promise(() => {}); // never settles; worker terminated mid-call
+    }
+
+    // ---- Task 4 safety scenarios ----
+    if (scenario === 'safety-deadlock') {
+      // Settles via timer: the callback that blocks the JS thread is invoked
+      // from the event loop, so nothing can ever unblock it.
+      return new Promise((resolve) => setTimeout(() => resolve(doubled(xs)), 200));
+    }
+    if (scenario === 'safety-reject-error') {
+      return Promise.reject(new Error('fake runner: error rejection'));
+    }
+    if (scenario === 'safety-malformed') {
+      // Resolve with non-tensor payloads; the Go probe classifies the outcome.
+      if (xs[0] === 0) return Promise.resolve(null);
+      if (xs[0] === 1) return Promise.resolve({ not: 'an array' });
+      return Promise.resolve('not an array');
+    }
+    if (scenario === 'safety-promise-callback') {
+      // Awaits a Promise returned by a Go callback (JS->Go nested await).
+      return globalThis.__ktpPromiseProbe(xs).then((v) => doubled(Array.from(v)));
+    }
+    // safety-wrong-goroutine / safety-panic-recovered: resolve normally.
+    if (scenario.startsWith('safety-')) {
+      return Promise.resolve(doubled(xs));
     }
 
     // ---- Task 1/2 scenarios ----

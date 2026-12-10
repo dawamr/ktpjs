@@ -109,7 +109,25 @@ func lifecycleCounts() map[string]int {
 		"signalSeen":      read("signalSeen"),
 		"abortedObserved": read("abortedObserved"),
 		"lateSettles":     read("lateSettles"),
+		"eventLoopTurns":  read("eventLoopTurns"),
 	}
+}
+
+// microtaskTurnCounted is microtaskTurn with a JS counter incremented inside
+// the microtask callback: probes can report eventLoopTurns as a measurement,
+// not a hardcoded 1.
+func microtaskTurnCounted() {
+	ch := make(chan struct{}, 1)
+	f := js.FuncOf(func(js.Value, []js.Value) interface{} {
+		if c := js.Global().Get("__ktpLifecycle"); c.Type() == js.TypeObject {
+			c.Set("eventLoopTurns", c.Get("eventLoopTurns").Int()+1)
+		}
+		ch <- struct{}{}
+		return nil
+	})
+	defer f.Release()
+	js.Global().Get("Promise").Call("resolve").Call("then", f)
+	<-ch
 }
 
 // jsWait lets the JS event loop advance for ~ms (timers fire while the Go
@@ -190,11 +208,10 @@ func scenarioLifecycleCancelPending() map[string]any {
 	if late.Type() == js.TypeFunction {
 		late.Invoke()
 	}
-	microtaskTurn()
+	microtaskTurnCounted()
 	counts := lifecycleCounts()
 	counts["guardAttempts"] = guard.attemptsCount()
 	counts["cancelElapsedMs"] = int(elapsed.Milliseconds())
-	counts["eventLoopTurns"] = 1
 
 	cancelled := res.err != nil && containsContextCanceled(res.err.Error())
 	ok, msg := cancelOutcome(cancelled, counts["guardAttempts"])
