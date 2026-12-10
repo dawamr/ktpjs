@@ -40,6 +40,9 @@ function resolvePath(urlPath) {
 
 export function createServer() {
   fs.mkdirSync(DIST, { recursive: true });
+  // One file per run: truncate at server creation (start of each run, including
+  // manual mode) so multiple runs never mix in browser-results.jsonl.
+  fs.writeFileSync(RESULTS, '');
   const state = { results: [], done: null, waiters: [] };
 
   function settleDone(payload) {

@@ -56,6 +56,11 @@ const SEQUENCE = [
 const DEFAULT_TIMEOUT_MS = 120000;
 const MEM_TIMEOUT_MS = 300000;
 const FATAL_TIMEOUT_MS = 15000;
+// Main-thread responsiveness bound (README Task 6): the run FAILS unless the
+// rAF loop stays alive through the benchmark and the max frame gap stays at or
+// under this bound. A frozen main thread (no rAF frames, or a gap over the
+// bound) must produce FAIL and fail the run.
+const RESPONSIVENESS_MAX_GAP_MS = 200;
 
 const results = [];
 const $ = (id) => document.getElementById(id);
@@ -252,8 +257,26 @@ async function main() {
       resolveBench(r);
       const r2 = await resp;
       addRow(r); post(r);
-      addRow({ scenario: 'main-thread-responsiveness', status: 'PASS', report: r2 });
-      post({ scenario: 'main-thread-responsiveness', status: 'PASS', report: r2 });
+      // Status derived from the measured report, not hardcoded: rAF must stay
+      // alive after the call, the max frame gap must stay within the bound,
+      // and the benchmark probe itself must PASS. A frozen main thread (no
+      // rAF frames at all, or one gap over the bound) yields FAIL and fails
+      // the run via the SUMMARY row. elapsedMs is the real sample window.
+      const respOk =
+        r2.rafLiveAfter === true &&
+        r2.maxGapMs !== null &&
+        r2.maxGapMs <= RESPONSIVENESS_MAX_GAP_MS &&
+        r2.benchStatus === 'PASS';
+      const respRow = {
+        scenario: 'main-thread-responsiveness',
+        status: respOk ? 'PASS' : 'FAIL',
+        elapsedMs: r2.sampleWindowMs,
+        report: {
+          ...r2,
+          boundMaxGapMs: RESPONSIVENESS_MAX_GAP_MS,
+        },
+      };
+      addRow(respRow); post(respRow);
       continue;
     }
     const r = await runOne(scenario, kind, timeout);
