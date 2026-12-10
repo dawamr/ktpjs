@@ -68,6 +68,13 @@ build-native:
 build-js:
 	$(PNPM) --filter @internal/ktp-ocr exec tsc -p tsconfig.build.json
 
+# Task 4: Node integration test for the PRODUCTION wasm entry. Builds
+# dist/wasm/ktp-core.wasm + wasm_exec.js (same as build-wasm) and runs the
+# node:test contract suite against the real __ktpInit/__ktpRecognize protocol.
+.PHONY: test-wasm
+test-wasm: build-wasm
+	KTP_WASM=$(CURDIR)/dist/wasm/ktp-core.wasm KTP_WASM_EXEC=$(CURDIR)/dist/wasm/wasm_exec.js $(NODE) --test packages/js/test/wasm-integration/wasm-integration.test.mjs
+
 # Phase 3 async-bridge SPIKE only (throwaway harness). Builds a fake-runner
 # probe wasm into ignored dist/spike and runs the Node contract tests.
 .PHONY: test-wasm-spike
