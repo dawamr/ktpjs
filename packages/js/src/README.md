@@ -10,4 +10,12 @@ Phase 3 layout:
 - `wasmLoader.ts`: fetch (`redirect: 'error'`) + optional WebCrypto SHA-256 (`strict` fail-closed; strict without a hash is an init error; `off` skips).
 - `types.ts`: options/result contract; `errors.ts`: error hierarchy.
 
-Build (`pnpm --filter @internal/ktp-ocr run build`): `tsc -p tsconfig.build.json` emits declarations, then esbuild bundles `dist/worker.js` as a self-contained classic script (IIFE, platform browser) and `dist/index.js` as bundled ESM, so `new Worker(new URL('./worker.js', import.meta.url))` resolves to a loadable classic worker and native-ESM consumers need no bundler config.
+Build (`pnpm --filter @internal/ktp-ocr run build`)Status and evidence boundary (Phase 3): the inference runner is a fake
+(Phase 3 fake, same semantics as the Node integration fake); there are no
+real OCR models and no ONNX Runtime Web. Extraction is partial only: the
+Go-side decoder stub returns no text lines, so every field is `missing`
+(`meta.status: "partial"`, `meta.verification: "unverified"`, no verdicts).
+Worker mode is the only mode. Evidence is Node plus headless-Chrome Worker
+only; Safari/Firefox untested (see `../test/browser/README.md`).
+
+: `tsc -p tsconfig.build.json` emits declarations, then esbuild bundles `dist/worker.js` as a self-contained classic script (IIFE, platform browser) and `dist/index.js` as bundled ESM, so `new Worker(new URL('./worker.js', import.meta.url))` resolves to a loadable classic worker and native-ESM consumers need no bundler config.

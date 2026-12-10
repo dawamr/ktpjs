@@ -51,7 +51,11 @@ the printed URL (append `?auto=1` to run unattended).
 4. `worker-terminate-mid-call-fresh-worker` - the production worker
    (`/sdk/worker.js`, raw protocol) is terminated with 20 recognizes
    queued; the page stays alive and a fresh SDK instance serves a
-   contract-valid call afterwards.
+   contract-valid call afterwards. **Honest limit:** the termination
+   currently lands before the first WASM call completes (mid-queue), not
+   strictly mid-call. The Node suite's `worker-terminate` probe covers the
+   deterministic mid-call case (it terminates only after the fake detect
+   reports it was invoked).
 5. `main-thread-responsiveness` - rAF frame gaps and `setTimeout` drift
    stay within 200 ms over a 700 ms window spanning a worker recognize.
 

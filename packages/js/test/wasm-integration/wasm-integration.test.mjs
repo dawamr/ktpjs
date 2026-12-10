@@ -83,7 +83,6 @@ test('runner-reject: JS runner rejection maps to PIPELINE_FAILED with cause', {
   const report = runScenario('runner-reject');
   assert.equal(report.ok, true, report.error);
   assert.match(report.result.firstWarning, /fake runner: rejected/);
-  assert.match(report.result.firstWarning, /malformed|rejected/);
 });
 
 test('malformed-shape: resolve({shape:{}, ...}) rejects with malformed message', {
@@ -136,8 +135,9 @@ test('worker-terminate: parent survives terminating the worker mid-call; fresh w
     blocked.on('error', reject);
   }).finally(() => void blocked.terminate());
 
-  // The worker posts {kind:'blocked'} once a recognize() is in flight inside
-  // the Go runtime; the parent terminates it mid-call and must survive.
+  // The worker posts {kind:'report'} only after the fake detect was first
+  // invoked (mid-call, deterministic); the parent terminates it and must
+  // survive.
   return blockedReport.then(({ report }) => {
     assert.equal(report.ok, true, report.error);
     assert.equal(report.scenario, 'worker-block');

@@ -21,6 +21,11 @@ points this way on purpose):
 - success: `parser.ParseLines` output with `validation.AddNIKConsistencyWarnings`
   applied; `meta.status` is `partial` unless every field is ok (`complete`).
 
-`meta.durationMs` is measured inside `Run`; `meta.verification` is forced to
+`meta.durationMs` is measured inside `Run`Status: implemented in Phase 3 over the stage interfaces, with a fake
+inference runner and an explicit `stubDecoder` (no neural decode until
+Phase 4); partial extraction only, no verdicts. Evidence: Go-native tests
+and Node/headless-Chrome integration through `cmd/wasm`; Safari/Firefox
+untested.
+; `meta.verification` is forced to
 `unverified` by `MarshalJSON`. No real OCR model exists until Phase 4: stages
 are fakes or explicit stubs.

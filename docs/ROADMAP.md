@@ -14,9 +14,18 @@ Gate: stop-and-review after Phase 1 before starting.
 
 ## Phase 3 – WASM integration
 
-First the async-bridge spike (goroutine lifecycle, Promise resolve/reject, callbacks, worker termination, deadlocks), decision recorded in ADR-0001 (approach B vs A); then WASM build, JS↔Go comms, memory lifecycle, worker integration.
-
-Gate: stop-and-review after the spike before the WASM build.
+**Status: complete (2026-12-10), pending the Phase 4 stop-and-review gate.**
+The async-bridge spike was followed by the production integration: Go
+pipeline orchestration (`internal/pipeline`), the promise bridge and JS
+adapter (`cmd/wasm`), the worker-based TS SDK (`packages/js`), Node and
+real-browser Worker integration tests, and memory/size measurements. The
+inference runner is a fake; there are no real OCR models and no ONNX
+Runtime Web. Extraction is partial only (the decoder stub yields
+all-missing fields). Evidence boundary: Node plus HeadlessChrome Worker
+only; Safari/Firefox untested. See `cmd/wasm/README.md`,
+`internal/pipeline/README.md` and `packages/js/src/README.md` for the
+recorded commands, versions and size numbers. Spike gate: done; the owner
+approved approach B (ADR-0001 addendum).
 
 ## Phase 4 – OCR runtime
 

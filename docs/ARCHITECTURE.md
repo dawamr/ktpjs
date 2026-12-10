@@ -3,10 +3,10 @@
 Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
 
 ```
- App ──► @internal/ktp-ocr (TS SDK) ──► Worker (optional) ──► Go WASM core
+ App ──► @internal/ktp-ocr (TS SDK) ──► Worker ──► Go WASM core
                                                      │              │ calls interfaces
                                                      │              ▼
-                                                     └──► adapter ──► ONNX Runtime Web
+                                                     └──► adapter ──► ONNX Runtime Web (Phase 4)
 ```
 
 ## Layers
@@ -15,10 +15,13 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
   `image` (decode/normalize/resize/tensor conversion), `detection` (document
   detection, alignment, text-box postprocessing), `recognition` (CTC decode),
   `parser` (text to KTP fields), `validation` (NIK structure, dates, region
-  codes), `pipeline` (orchestration). **Phase 2 status:** `image`, `parser`
-  and `validation` are implemented as Go-native primitives/tests; `detection`,
-  `recognition` and pipeline orchestration remain unimplemented; the parser
-  consumes already-recognized text lines, not images. The pipeline depends
+  codes), `pipeline` (orchestration). **Phase 3 status:** `image`, `parser`,
+  `validation` and pipeline orchestration (`internal/pipeline`) are
+  implemented; the pipeline runs over the `Detector`/`Recognizer` interfaces
+  with a fake inference runner, and the decoder is an explicit stub
+  (`stubDecoder`, no neural decode yet). `detection` and `recognition`
+  models, the neural decode and the parser-over-images path remain Phase 4;
+  the parser consumes already-recognized text lines, not images. The pipeline depends
   only on:
 
   ```go
@@ -33,15 +36,21 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
   unfrozen pending owner review and the first benchmark. Pre/post
   processing stays in Go; only the neural forward pass crosses the boundary.
 - **Browser/WASM adapter** (`cmd/wasm`, build tag `js && wasm`): the only
-  place `syscall/js` appears. One Promise-returning entry point to JS;
-  implements `Detector`/`Recognizer` by calling a JS-provided runner. Never
-  imported by native code.
+  place `syscall/js` appears. Implemented in Phase 3: `__ktpInit` /
+  `__ktpRecognize` Promise API over the promise bridge (`bridge.go`) and a
+  `jsDetector`/`jsRecognizer` adapter (`adapter.go`) implementing the
+  interfaces over a JS-provided runner, following the seven ADR-0001
+  addendum design rules. The runner is a fake in Phase 3: no real OCR model,
+  no ONNX Runtime Web, no network at runtime. Never imported by native code.
 - **Native build** (`cmd/native`, optional): runs the pipeline with fake or
   future real runtimes; used for tests and fixtures.
-- **TS SDK** (`packages/js`, `@internal/ktp-ocr`): `createKtpOCR`,
-  `initialize`, `recognize`, `dispose`; input normalization
-  (File/Blob/ImageBitmap/HTMLCanvasElement), WASM + ONNX init, worker
-  management, model config, typed errors. Does not expose Go or ORT objects.
+- **TS SDK** (`packages/js`, `@internal/ktp-ocr`): implemented in Phase 3:
+  `createKtpOCR`, `initialize`, `recognize`, `dispose`; input normalization
+  (File/Blob/ImageBitmap/HTMLCanvasElement), optional SHA-256 integrity
+  check, classic-Web-Worker management, typed errors. Worker mode only in
+  Phase 3 (`worker: false` rejects). The worker installs the same fake
+  inference runner as the Node tests; real inference (ONNX Runtime Web,
+  model config) is Phase 4. Does not expose Go or ORT objects.
 - **Inference runtime** (ONNX Runtime Web): initialized inside the worker,
   wrapped as a small TS `InferenceRunner`; replaceable without touching Go
   domain code.

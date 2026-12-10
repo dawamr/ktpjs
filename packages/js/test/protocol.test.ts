@@ -13,8 +13,10 @@ describe('worker protocol', () => {
       type: 'recognize',
       id: 7,
       buffer,
+      width: 64,
+      height: 32,
     });
-    expect(recognize).toMatchObject({ type: 'recognize', id: 7 });
+    expect(recognize).toEqual({ type: 'recognize', id: 7, buffer, width: 64, height: 32 });
     expect(parseWorkerInbound({ type: 'cancel', id: 7 })).toEqual({ type: 'cancel', id: 7 });
     expect(parseWorkerInbound({ type: 'dispose' })).toEqual({ type: 'dispose' });
   });

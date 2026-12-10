@@ -31,17 +31,28 @@ Threats:
 ## WASM execution boundary
 
 The Go core runs as WASM in the browser. `syscall/js` appears only in
-`cmd/wasm` behind the `js && wasm` build tag. The adapter exposes one
-Promise-returning entry point; the SDK never exposes Go or ORT objects to
-the host app. ONNX Runtime Web runs inside a worker the SDK manages.
+`cmd/wasm` behind the `js && wasm` build tag. The adapter exposes two
+Promise-returning entry points (`__ktpInit`, `__ktpRecognize`); the SDK
+never exposes Go or ORT objects to the host app. The SDK manages a classic
+Web Worker that fetches and instantiates the WASM core (`worker.ts`,
+`wasmLoader.ts`); the worker terminates on `dispose()`, and a crashed
+worker is terminated and the instance becomes unusable. In Phase 3 the
+worker installs a fake inference runner (no models, no ONNX Runtime Web,
+no network at runtime); real inference arrives in Phase 4 inside this same
+worker, wrapped as a small TS `InferenceRunner`.
 
 ## Model integrity
 
 `models/manifest.json` records id, kind, version, https URL, filename,
 SHA-256, size, license and input/output spec for every model. The SDK verifies
 the hash (WebCrypto) before handing the file to the runtime; strict mode
-fails closed. `scripts/fetch-models.mjs` verifies SHA-256 on download and
-deletes the file on mismatch. Binaries never enter Git.
+fails closed; `off` skips the check; strict without a recorded hash is an
+init error, never a silent pass. The same mechanics now guard the WASM core
+itself: `wasmLoader.ts` compares the fetched `ktp-core.wasm` bytes against
+the configured SHA-256 with WebCrypto (fetch uses `redirect: 'error'`), and
+`wasm_exec.js` is imported before the integrity check and outside its
+scope. `scripts/fetch-models.mjs` verifies SHA-256 on download and deletes
+the file on mismatch. Binaries never enter Git.
 
 ## Browser memory lifecycle
 

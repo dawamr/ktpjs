@@ -54,6 +54,12 @@ __ktpRecognize(pngOrJpegBytes: Uint8Array) -> Promise<string /* ktp.Result JSON 
    cancellation, panic, timeout).
 6. Cancellation abandons; it never interrupts a non-cooperative runner.
 7. One instance per worker; initializing twice rejects.
+## Evidence boundary
+
+All recorded evidence for this entry comes from Node (`make test-wasm`,
+fake runner, no model) and headless Chrome (`make test-wasm-browser-core`,
+production SDK in a real Web Worker). Safari/Firefox untested. Verbatim
+environment and probe results: `packages/js/test/browser/README.md`.
 
 ## Reviewer gate
 

@@ -32,12 +32,13 @@ const okPayload = () => payload([4], [1, 2, 3, 4]);
 
 // makeRunner(scenario) returns the {detect, recognize} fakes. Call counters
 // let one scenario mix a broken first call with a working second call.
-function makeRunner(scenario) {
+function makeRunner(scenario, hooks = {}) {
   const counts = { detect: 0, recognize: 0 };
   const hang = () => new Promise(() => {}); // never settles (abandonment probe)
 
   const detect = (_input, _signal) => {
     counts.detect++;
+    hooks.onDetect?.(counts.detect);
     if (scenario === 'runner-reject') {
       return Promise.reject(new Error('fake runner: rejected'));
     }
@@ -85,17 +86,30 @@ async function loadGo(wasmPath, wasmExecPath) {
 // runScenario drives one protocol scenario; returns the JSON report object.
 async function runScenario(scenario, wasmPath, wasmExecPath, fixturePath) {
   const report = { scenario, ok: false, error: null };
+  // Set when the fake detect is first invoked; worker-block uses it so the
+  // posted report lands deterministically mid-call, not merely "in flight".
+  let detectStarted = null;
+  const runner = makeRunner(scenario, {
+    onDetect: (n) => {
+      if (n === 1) detectStarted?.();
+    },
+  });
   try {
-    const runner = makeRunner(scenario);
     const fixture = fs.readFileSync(fixturePath);
     const png = new Uint8Array(fixture);
 
     if (scenario === 'worker-block') {
-      // Worker-mode helper: start a recognize whose detect call hangs so the
-      // parent can terminate the worker mid-call, then report ready.
+      // Worker-mode helper: start a recognize whose detect call hangs; the
+      // fake detect resolves `detectStarted` the moment the Go pipeline
+      // invokes it, then the worker reports ready and stays alive until
+      // the parent terminates it mid-call.
       await loadGo(wasmPath, wasmExecPath);
       await globalThis.__ktpInit({ ...runner, modelVersion: 'task4-fake' });
+      const firstDetect = new Promise((resolve) => {
+        detectStarted = resolve;
+      });
       void globalThis.__ktpRecognize(png).catch(() => {});
+      await firstDetect;
       report.ok = true;
       parentPort.postMessage({ kind: 'report', report });
       return report; // stay alive until terminated

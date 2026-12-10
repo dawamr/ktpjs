@@ -11,7 +11,10 @@ export PATH := $(abspath $(BIN)):$(PATH)
 
 .PHONY: help
 help:
-	@echo 'Targets: test lint fmt build build-wasm build-native build-js clean distclean tools'
+	@echo 'Targets: check lint test build build-js build-wasm build-native'
+	@echo '         test-wasm test-wasm-browser-core (Phase 3 production)'
+	@echo '         test-wasm-spike test-wasm-browser (spike, throwaway)'
+	@echo '         ci audit licenses fmt clean distclean tools'
 
 $(GOLANGCI_LINT) $(GOVULNCHECK):
 	./scripts/install-tools.sh
