@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-10)
 
 ## Context
 
@@ -97,7 +97,7 @@ shrinks and orchestration moves to TypeScript.
 - Adapter complexity exceeds JS orchestration (metric: adapter code size and
   defect count vs a JS-orchestrated equivalent, judged at the Phase 3
   stop-and-review gate): re-evaluate B vs A.
-## Phase 3 async-bridge spike addendum (2026-12-10, Proposed pending owner review)
+## Phase 3 async-bridge spike addendum (2026-12-10, Accepted by the project owner, 2026-12-10: approach B approved; A stays the documented fallback.)
 
 Evidence from the Phase 3 async-bridge spike (plan
 `docs/superpowers/plans/2026-12-10-phase3-bridge-spike.md`, Tasks 1–6; full
@@ -108,8 +108,14 @@ evidence (Task 6): HeadlessChrome/159.0.8154.6 (Chrome for Testing headless
 shell), macOS/arm64, same spike wasm in a real Web Worker, unattended via
 `make test-wasm-browser` (static page + Node built-ins server on
 127.0.0.1); 27/27 probes passed across three runs. No evidence is
-generalized beyond these environments. ADR status stays **Proposed** until
-the owner reviews this addendum.
+generalized beyond these environments.
+
+Owner decision (2026-12-10): approach B is approved for Phase 3
+integration; fallback A remains documented.
+
+Evidence boundary (owner-set, verbatim): Node plus HeadlessChrome Worker
+only; Safari/Firefox untested. The revisit criteria below (broader browser
+matrix, real ONNX Runtime Web latency) remain unmeasured and stay listed.
 
 ### Evidence table
 
@@ -160,8 +166,8 @@ Implied directly by the findings above:
 
 ### Recommendation
 
-**B (Go owns the pipeline) is recommended, conditionally, pending owner
-review.** Reasons: Promise resolve and reject settle reliably and exactly
+**B (Go owns the pipeline) is recommended, and accepted by the project
+owner on 2026-12-10.** Reasons: Promise resolve and reject settle reliably and exactly
 once; callbacks and `js.Func` release behave predictably across success,
 rejection, cancellation, and teardown; goroutine accounting shows no
 tracked-goroutine leak; cancellation is prompt and safe (signalling only);
@@ -208,7 +214,8 @@ production adapter, not copied.
 
 ### Stop statement
 
-This addendum records spike evidence only. No WASM/SDK integration beyond
-the spike exists or may start until the owner reviews this addendum and
-accepts the recommendation (or invokes fallback A). The spike code is
+This addendum records spike evidence only. The owner accepted approach B on
+2026-12-10; fallback A stays documented. No contract is frozen:
+`Detector`/`Recognizer`/`Tensor` remain unstable pending the Phase 4 first
+benchmark. The spike code is
 throwaway; the coordinator commits path-scoped.

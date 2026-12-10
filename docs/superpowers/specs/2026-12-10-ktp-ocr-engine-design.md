@@ -46,8 +46,8 @@ Why it matters: images of identity documents must never leave the device, and th
 
 | | Description | Trade-off | Outcome |
 |---|---|---|---|
-| **B** | Go owns the pipeline; inference is behind Go `Detector`/`Recognizer` interfaces; a thin browser adapter implements them via ONNX Runtime Web | Pipeline logic in one language, natively testable, native build works, runtime swappable. Needs Go-WASM to await JS Promises | **Chosen** [Confirmed] |
-| **A** | JS orchestrates; Go is a stateless function library (preprocess / postprocess / parse) | Simplest bridge; pipeline order in TS, native build can't run end-to-end, more boundary crossings | **Documented fallback**, used if the Phase 3 async-bridge spike fails or is unacceptably complex. Domain contracts and inference interfaces do not change [Confirmed] |
+| **B** | Go owns the pipeline; inference is behind Go `Detector`/`Recognizer` interfaces; a thin browser adapter implements them via ONNX Runtime Web | Pipeline logic in one language, natively testable, native build works, runtime swappable. Needs Go-WASM to await JS Promises | **Chosen — Accepted (2026-12-10)**: owner approved approach B for Phase 3 integration; fallback A remains documented |
+| **A** | JS orchestrates; Go is a stateless function library (preprocess / postprocess / parse) | Simplest bridge; pipeline order in TS, native build can't run end-to-end, more boundary crossings | **Documented fallback** (remains documented under the accepted decision) |
 | **C** | TS does image work and pipeline; Go parses text only | Smallest WASM; abandons "Go core" and native target, duplicates logic | Rejected |
 
 ## 5. Architecture [Proposed unless marked]

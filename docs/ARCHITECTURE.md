@@ -48,11 +48,12 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
 
 ## Pipeline ownership: approach B with fallback A
 
-**B (chosen):** Go owns the pipeline; inference sits behind the Go
+**B (accepted, 2026-12-10):** Go owns the pipeline; inference sits behind the Go
 `Detector`/`Recognizer` interfaces; a thin browser adapter implements them
 via ONNX Runtime Web. Pipeline logic in one language, natively testable,
 native build works end to end, runtime swappable. Cost: Go-WASM must await
-JS Promises.
+JS Promises. The owner approved approach B for Phase 3 integration on
+2026-12-10 (ADR-0001 addendum accepted).
 
 **A (documented fallback):** JS orchestrates; Go is a stateless function
 library (preprocess/postprocess/parse). Used if the Phase 3 async-bridge

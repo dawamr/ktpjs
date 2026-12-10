@@ -59,8 +59,8 @@ function checkAdrs(rootDir, problems) {
     }
     if (idx[0] >= 0) {
       const statusBlock = lines.slice(idx[0] + 1, idx[0] + 4).join('\n');
-      if (!/Proposed/.test(statusBlock)) {
-        problems.push(`${rel}: Status is not "Proposed"`);
+      if (!/Proposed|Accepted/.test(statusBlock)) {
+        problems.push(`${rel}: Status is not Proposed or Accepted`);
       }
     }
     if (n === 1) {
