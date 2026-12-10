@@ -20,4 +20,4 @@ Outstanding items carried from spec §12. Resolve with the named evidence or rev
 
 ## Additional repository issue
 
-- **`models/wilayah/wilayah.csv` provenance and license** — **owner-needed**. An untracked 2.2 MB regional-code data file appeared in the repository; provenance and license are unknown. Decide its provenance/license before it is committed or used for NIK region validation in Phase 2.
+- **`models/wilayah/wilayah.csv` provenance and license** — **resolved for use** (2026-12-10). The owner confirmed the file is their own data and approved both its use for NIK region checks and committing it. Source is retained unchanged as a tracked dataset; the compact generated table lives in `internal/validation/wilayah_data.go`. Upstream provenance and license details beyond owner approval are still unknown and are not asserted anywhere.
