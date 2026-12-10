@@ -268,10 +268,10 @@ func scenarioBridgeResolve() map[string]any {
 		msg = fmt.Sprintf("settlement observed %d times (want 1)", after)
 	}
 	return bridgePayload("bridge-resolve", ok, msg, res.out, map[string]int{
-		"settleAttempts":   after,
-		"microtaskChecks":  1,
-		"settleSuccesses":  guard.successesCount(),
-		"settleFailures":   guard.failuresCount(),
+		"settleAttempts":  after,
+		"microtaskChecks": 1,
+		"settleSuccesses": guard.successesCount(),
+		"settleFailures":  guard.failuresCount(),
 	}, nil)
 }
 

@@ -332,5 +332,19 @@ test('bridge-panic: Go panic inside settlement callback is captured as failure e
   skip: !wasmArtifact && 'requires built spike artifact',
 }, () => {
   const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'bridge-panic']);
-  assert.notEqual(r.status, 0, `expected nonzero exit\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  assert.equal(
+    r.status,
+    1,
+    `expected exit 1 (panic must escape, not hang)\nstdout: ${r.stdout}\nstderr: ${r.stderr}`,
+  );
+  assert.notEqual(r.status, 124, 'runner must not be killed by timeout (panic must escape)');
+  // wasm_exec.js routes the Go runtime's stdout writes (panic dump) to
+  // process.stdout; the "exit code: 2" line lands on stderr.
+  assert.match(r.stdout, /panic: bridge: deliberate probe panic/);
+  assert.match(
+    r.stdout,
+    /syscall\/js\.handleEvent/,
+    'panic escapes through the js event dispatcher (syscall/js.handleEvent stack)',
+  );
+  assert.match(r.stderr, /exit code: 2/, 'Go program exits nonzero after the panic');
 });
