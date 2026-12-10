@@ -9,14 +9,14 @@ function isNonEmptyString(v) {
   return typeof v === 'string' && v.length > 0;
 }
 
-// A safe `file` is a plain relative filename: no directory separators that escape,
+// A safe `file` is a flat relative filename: no directory separators at all,
 // no absolute paths, no traversal segments.
 function isSafeRelativeFile(file) {
   if (!isNonEmptyString(file)) return false;
   if (file.startsWith('/') || file.startsWith('\\')) return false;
   if (/^[a-zA-Z]:/.test(file)) return false; // Windows drive letter
-  const parts = file.split(/[/\\]/);
-  return parts.every((p) => p !== '..' && p.length > 0);
+  if (/[/\\]/.test(file)) return false; // must be a flat filename
+  return file !== '.' && file !== '..';
 }
 
 function validateEntry(entry, index) {
@@ -40,7 +40,7 @@ function validateEntry(entry, index) {
   }
 
   if (!isSafeRelativeFile(entry.file)) {
-    errors.push(at('"file" must be a relative filename without ".." or an absolute path'));
+    errors.push(at('"file" must be a flat relative filename (no "/", "\\", "..", or absolute path)'));
   }
 
   if (typeof entry.sha256 !== 'string' || !SHA256_RE.test(entry.sha256)) {
