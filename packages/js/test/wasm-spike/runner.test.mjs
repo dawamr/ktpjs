@@ -164,6 +164,170 @@ test('bridge-callback-release: released callback use is a controlled failure', {
   );
 });
 
+// ---- Task 3 probes: cancellation, AbortSignal, termination, goroutine lifecycle ----
+
+function lifecycleCounts(report) {
+  return report.counts ?? {};
+}
+
+test('lifecycle-cancel-before: cancelled context never invokes the runner', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'lifecycle-cancel-before']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  assert.match(report.error, /context canceled/);
+  assert.equal(lifecycleCounts(report).runnerCalls, 0, 'runner must not be invoked');
+  assert.equal(lifecycleCounts(report).guardAttempts, 0);
+});
+
+test('lifecycle-cancel-pending: cancel returns promptly, JS promise left pending', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'lifecycle-cancel-pending']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  assert.match(report.error, /context canceled/);
+  const counts = lifecycleCounts(report);
+  assert.equal(counts.guardAttempts, 0, 'no settlement after cancellation');
+  assert.equal(counts.lateSettles, 1, 'JS late settle must still fire (uninterrupted)');
+  assert.equal(counts.eventLoopTurns, 1, 'event loop progresses after cancel');
+  assert.ok(
+    counts.cancelElapsedMs < 5000,
+    `cancel returned in ${counts.cancelElapsedMs}ms, want bounded`,
+  );
+});
+
+test('lifecycle-race-cancel-resolve: cancel wins the race against a later resolve', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'lifecycle-race-cancel-resolve']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  assert.match(report.error, /context canceled/);
+  const counts = lifecycleCounts(report);
+  assert.equal(counts.lateSettles, 1, 'unabortable JS timer still settles the promise');
+  assert.equal(counts.guardAttempts, 0, 'Go no longer observes the late settle');
+});
+
+test('lifecycle-race-cancel-reject: cancel wins the race against a later rejection', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'lifecycle-race-cancel-reject']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  assert.match(report.error, /context canceled/);
+  const counts = lifecycleCounts(report);
+  assert.equal(counts.lateSettles, 1);
+  assert.equal(counts.guardAttempts, 0);
+});
+
+test('lifecycle-abort-signal: AbortSignal is observed by the fake runner and settles it', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'lifecycle-abort-signal']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  const counts = lifecycleCounts(report);
+  assert.equal(counts.signalSeen, 1, 'runner must receive the AbortSignal');
+  assert.equal(counts.abortedObserved, 1, 'runner must observe abort before settling');
+  assert.match(report.error, /context canceled|aborted/);
+});
+
+test('lifecycle-goroutine-accounting: tracked goroutines all exit, no growth', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'lifecycle-goroutine-accounting']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  const counts = lifecycleCounts(report);
+  assert.equal(counts.spawned, 16);
+  assert.equal(counts.exited, 16, 'every tracked goroutine must exit');
+  assert.equal(counts.leaked, 0);
+  assert.ok(
+    counts.numGoroutineAfter <= counts.numGoroutineBefore + 2,
+    `goroutines before=${counts.numGoroutineBefore} after=${counts.numGoroutineAfter}`,
+  );
+});
+
+test('lifecycle-worker-terminate: parent survives terminate mid-call; dead runtime is not resurrectable', {
+  skip: (!wasmArtifact || !wasmExec) && 'requires built spike artifact',
+}, async () => {
+  const { Worker } = await import('node:worker_threads');
+  const workerOptions = {
+    workerData: { wasmPath: wasmArtifact, wasmExecPath: wasmExec, scenario: 'lifecycle-block' },
+  };
+  const blocked = await new Promise((resolve, reject) => {
+    const w = new Worker(runner, workerOptions);
+    const watchdog = setTimeout(
+      () => reject(new Error('worker never reported blocked (deadlock?)')),
+      20_000,
+    );
+    w.on('message', (msg) => {
+      clearTimeout(watchdog);
+      void w.terminate();
+      resolve(msg);
+    });
+    w.on('error', (e) => {
+      clearTimeout(watchdog);
+      reject(e);
+    });
+  });
+  assert.equal(
+    blocked.report?.detail?.blocked,
+    true,
+    'Go must report blocked state before terminate',
+  );
+
+  const dead = new Worker(runner, workerOptions);
+  await new Promise((resolve) => {
+    dead.on('message', resolve);
+  });
+  const term = await dead.terminate();
+  assert.equal(typeof term, 'number', 'terminate must resolve with an exit code');
+  // Node 26: postMessage to a terminated worker neither throws nor emits an
+  // 'error' event; it is silently dropped. Record that and verify no error
+  // surfaces (dead runtime is unreachable, not resurrectable).
+  let deadError = null;
+  dead.on('error', (e) => {
+    deadError = e;
+  });
+  try {
+    dead.postMessage({ resurrect: true });
+  } catch (e) {
+    deadError = e;
+  }
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal(deadError, null, 'postMessage to a terminated worker must be silently dropped');
+
+  const fresh = new Worker(runner, {
+    workerData: { wasmPath: wasmArtifact, wasmExecPath: wasmExec, scenario: 'success' },
+  });
+  const freshReport = await new Promise((resolve, reject) => {
+    const watchdog = setTimeout(() => reject(new Error('fresh worker never reported')), 20_000);
+    fresh.on('message', (msg) => {
+      clearTimeout(watchdog);
+      resolve(msg);
+    });
+    fresh.on('error', (e) => {
+      clearTimeout(watchdog);
+      reject(e);
+    });
+  });
+  assert.equal(
+    freshReport.report?.ok,
+    true,
+    'fresh worker must run a clean call after termination',
+  );
+  await fresh.terminate();
+});
+
 test('bridge-panic: Go panic inside settlement callback is captured as failure evidence', {
   skip: !wasmArtifact && 'requires built spike artifact',
 }, () => {

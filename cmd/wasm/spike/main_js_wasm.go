@@ -83,6 +83,13 @@ func main() {
 		report.Invoke(js.ValueOf(payload))
 		return
 	}
+	if payload, ok := runLifecycleScenario(scenario); ok {
+		report.Invoke(js.ValueOf(payload))
+		if scenario == "lifecycle-block" {
+			select {} // parked mid-call so the parent can terminate the worker
+		}
+		return
+	}
 	res := runScenario(scenario)
 	payload := map[string]any{
 		"scenario": res.Scenario,
