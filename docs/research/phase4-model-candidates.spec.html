@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ghostex-page" content="v2">
+<meta name="generator" content="ghostex visual build">
+<title>Phase 4: candidate ONNX models for in-browser KTP OCR</title>
+<style>
+  /* Built by `ghostex visual build`: an option's numbers sit at the bottom of its card. */
+  .gx-options > section { display: flex; flex-direction: column; gap: 10px; }
+  .gx-options > section > .gx-stats { margin-top: auto; }
+  .gx-options > section > ul { margin: 0; padding-left: 18px; font-size: 13.5px; }
+</style>
+</head>
+<body>
+<gx-questions submit="Pick the Phase 4 spike model">
+  <header>
+    <span class="gx-eyebrow">Research</span>
+    <h1>Phase 4: candidate ONNX models for in-browser KTP OCR</h1>
+    <p class="gx-lede">Ranked candidates for text detection, recognition and optional angle classification, all Apache-2.0 and ONNX Runtime Web WASM-safe. Full detail in docs/research/phase4-model-candidates.md.</p>
+    <div class="gx-chips"><span class="gx-chip">Research only</span><span class="gx-chip">Nothing downloaded or committed</span><span class="gx-chip">All sources verified 2026-12-11</span></div>
+  </header>
+
+  <h2>1. Which model set should the Phase 4 spike use first?</h2>
+  <p>Cheapest-first path. The repo requires self-hosted, SHA-256-verified models behind the Go Detector/Recognizer interfaces (ADR-0003).</p>
+  <gx-wide><div class="gx-options">
+      <section data-question="Which model set should the Phase 4 spike use first?" data-choice="v6">
+        <span class="gx-ribbon">Recommended</span>
+        <h3>A. PP-OCRv6 small det + rec</h3>
+        <p>RapidOCR ONNX conversions, Apache-2.0, WASM-safe ops. 9.9 MB det + 21.2 MB rec (measured). Charset cut to 47 classes at decode time.</p>
+        <ul><li><b>Good:</b> Verified ONNX with SHA-256; verified shapes; ktp-kit (reference) proves the approach on KTP.</li><li><b>Costs:</b> PP-OCRv6 upstream accuracy not yet published; multilingual head is 400x larger than KTP needs.</li></ul>
+        <div class="gx-stats"><div class="gx-stat"><small>Det</small><b>9.9 MB</b></div><div class="gx-stat"><small>Rec</small><b>21.2 MB</b></div><div class="gx-stat"><small>License</small><b>Apache-2.0</b></div></div>
+      </section>
+      <section data-question="Which model set should the Phase 4 spike use first?" data-choice="v5">
+        <h3>B. PP-OCRv5 mobile det + rec</h3>
+        <p>Last version with published upstream accuracy: det Hmean 79.0, rec avg acc 81.29 (PaddleOCR's own eval set). 4.7 MB det + 16 MB rec.</p>
+        <ul><li><b>Good:</b> Published accuracy anchor; smaller than v6 small.</li><li><b>Costs:</b> Rec still multilingual head; one version older.</li></ul>
+        <div class="gx-stats"><div class="gx-stat"><small>Det</small><b>4.7 MB</b></div><div class="gx-stat"><small>Rec</small><b>16 MB</b></div><div class="gx-stat"><small>License</small><b>Apache-2.0</b></div></div>
+      </section>
+      <section data-question="Which model set should the Phase 4 spike use first?" data-choice="latin">
+        <h3>C. Latin-focused rec (v3/v4)</h3>
+        <p>latin_PP-OCRv3_mobile_rec (8.7 MB) or en_PP-OCRv4_mobile_rec (7.5 MB) with PP-OCRv5 mobile det.</p>
+        <ul><li><b>Good:</b> Smallest download; Latin dict closer to KTP charset.</li><li><b>Costs:</b> Older recognition accuracy (70-77% avg acc on upstream eval).</li></ul>
+        <div class="gx-stats"><div class="gx-stat"><small>Det</small><b>4.7 MB</b></div><div class="gx-stat"><small>Rec</small><b>7.5-8.7 MB</b></div><div class="gx-stat"><small>License</small><b>Apache-2.0</b></div></div>
+      </section>
+  </div></gx-wide>
+  <gx-question name="Which model set should the Phase 4 spike use first?" title="Which model set should the Phase 4 spike use first?">
+    <gx-choice value="v6" recommended>A. PP-OCRv6 small det + rec<small>RapidOCR ONNX conversions, Apache-2.0, WASM-safe ops. 9.9 MB det + 21.2 MB rec (measured). Charset cut to 47 classes at decode time.</small></gx-choice>
+    <gx-choice value="v5">B. PP-OCRv5 mobile det + rec<small>Last version with published upstream accuracy: det Hmean 79.0, rec avg acc 81.29 (PaddleOCR's own eval set). 4.7 MB det + 16 MB rec.</small></gx-choice>
+    <gx-choice value="latin">C. Latin-focused rec (v3/v4)<small>latin_PP-OCRv3_mobile_rec (8.7 MB) or en_PP-OCRv4_mobile_rec (7.5 MB) with PP-OCRv5 mobile det.</small></gx-choice>
+  </gx-question>
+
+  <h2>2. Verified facts</h2>
+  <div class="gx-grid">
+    <div class="gx-card"><small>Runtime</small><h3>WASM EP is the only baseline</h3><p>WebGPU is Chromium-only (no Safari/Firefox); single-threaded WASM works everywhere per the ORT Web matrix. Threads/SIMD need COOP/COEP.</p></div>
+    <div class="gx-card"><small>Shapes</small><h3>Det: [N,3,H,W] to [N,1,H,W]; Rec: [N,3,48,W] to CTC [N,W/8,18710]</h3><p>Measured from the actual ONNX files. All ops (Conv, ConvTranspose, Resize, MatMul, Softmax, BatchNorm) are WASM-safe.</p></div>
+    <div class="gx-card"><small>License</small><h3>PaddleOCR and RapidOCR are Apache-2.0</h3><p>Weights inherit the repo license; no standalone per-model license file exists. Owner legal sign-off still needed (ADR-0003 revisit criterion).</p></div>
+    <div class="gx-card"><small>Source</small><h3>ONNX from RapidOCR on ModelScope, SHA-256 pinned</h3><p>Wheel-bundled model digests matched the published manifest. Self-hosted after one download; runtime never touches third parties.</p></div>
+    <div class="gx-card"><small>Angle cls</small><h3>Optional: 0.59 MB cls model</h3><p>ch_ppocr_mobile_v2.0_cls, input [N,3,48,192], output [N,2]. Defer unless upside-down lines appear in benchmarks.</p></div>
+    <div class="gx-card"><small>Benchmark</small><h3>Field exact match + CER per field on synthetic data only</h3><p>Never touch dummy-sample-ktp/; no real identity data anywhere. Steps: stock, charset cut, fine-tune on synthetic KTP lines, DB param tuning, quantization.</p></div>
+  </div>
+
+  <h2>3. Rejected / deferred</h2>
+  <div class="gx-grid">
+    <div class="gx-card"><small>Rejected</small><h3>TrOCR, EasyOCR, Tesseract, Surya, VLMs</h3><p>Size (TrOCR 300 MB+), no ONNX route (EasyOCR, Tesseract), GPL-3.0 license trap (Surya), GB-scale VLMs.</p></div>
+    <div class="gx-card"><small>Deferred</small><h3>DocAligner for card alignment</h3><p>Apache-2.0, solves document alignment not text OCR; separate spike only if our own internal/detection geometry underperforms.</p></div>
+    <div class="gx-card"><small>Main accuracy lever</small><h3>Fine-tune rec on synthetic KTP lines</h3><p>ktp-kit (reference) reports 96.2% NIK-line exact after fine-tuning; author-reported, not reproduced. Re-derive from our own benchmark.</p></div>
+  </div>
+</gx-questions>
+</body>
+</html>

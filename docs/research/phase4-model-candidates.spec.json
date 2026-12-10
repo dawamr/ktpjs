@@ -1,0 +1,60 @@
+{
+  "title": "Phase 4: candidate ONNX models for in-browser KTP OCR",
+  "area": "Research",
+  "summary": "Ranked candidates for text detection, recognition and optional angle classification, all Apache-2.0 and ONNX Runtime Web WASM-safe. Full detail in docs/research/phase4-model-candidates.md.",
+  "facts": ["Research only", "Nothing downloaded or committed", "All sources verified 2026-12-11"],
+  "submit": "Pick the Phase 4 spike model",
+  "sections": [
+    {
+      "heading": "1. Which model set should the Phase 4 spike use first?",
+      "text": "Cheapest-first path. The repo requires self-hosted, SHA-256-verified models behind the Go Detector/Recognizer interfaces (ADR-0003).",
+      "question": "Which model set should the Phase 4 spike use first?",
+      "options": [
+        {
+          "title": "PP-OCRv6 small det + rec",
+          "value": "v6",
+          "summary": "RapidOCR ONNX conversions, Apache-2.0, WASM-safe ops. 9.9 MB det + 21.2 MB rec (measured). Charset cut to 47 classes at decode time.",
+          "pros": "Verified ONNX with SHA-256; verified shapes; ktp-kit (reference) proves the approach on KTP.",
+          "cons": "PP-OCRv6 upstream accuracy not yet published; multilingual head is 400x larger than KTP needs.",
+          "stats": [["Det", "9.9 MB"], ["Rec", "21.2 MB"], ["License", "Apache-2.0"]],
+          "recommended": true
+        },
+        {
+          "title": "PP-OCRv5 mobile det + rec",
+          "value": "v5",
+          "summary": "Last version with published upstream accuracy: det Hmean 79.0, rec avg acc 81.29 (PaddleOCR's own eval set). 4.7 MB det + 16 MB rec.",
+          "pros": "Published accuracy anchor; smaller than v6 small.",
+          "cons": "Rec still multilingual head; one version older.",
+          "stats": [["Det", "4.7 MB"], ["Rec", "16 MB"], ["License", "Apache-2.0"]]
+        },
+        {
+          "title": "Latin-focused rec (v3/v4)",
+          "value": "latin",
+          "summary": "latin_PP-OCRv3_mobile_rec (8.7 MB) or en_PP-OCRv4_mobile_rec (7.5 MB) with PP-OCRv5 mobile det.",
+          "pros": "Smallest download; Latin dict closer to KTP charset.",
+          "cons": "Older recognition accuracy (70-77% avg acc on upstream eval).",
+          "stats": [["Det", "4.7 MB"], ["Rec", "7.5-8.7 MB"], ["License", "Apache-2.0"]]
+        }
+      ]
+    },
+    {
+      "heading": "2. Verified facts",
+      "cards": [
+        { "label": "Runtime", "title": "WASM EP is the only baseline", "text": "WebGPU is Chromium-only (no Safari/Firefox); single-threaded WASM works everywhere per the ORT Web matrix. Threads/SIMD need COOP/COEP." },
+        { "label": "Shapes", "title": "Det: [N,3,H,W] to [N,1,H,W]; Rec: [N,3,48,W] to CTC [N,W/8,18710]", "text": "Measured from the actual ONNX files. All ops (Conv, ConvTranspose, Resize, MatMul, Softmax, BatchNorm) are WASM-safe." },
+        { "label": "License", "title": "PaddleOCR and RapidOCR are Apache-2.0", "text": "Weights inherit the repo license; no standalone per-model license file exists. Owner legal sign-off still needed (ADR-0003 revisit criterion)." },
+        { "label": "Source", "title": "ONNX from RapidOCR on ModelScope, SHA-256 pinned", "text": "Wheel-bundled model digests matched the published manifest. Self-hosted after one download; runtime never touches third parties." },
+        { "label": "Angle cls", "title": "Optional: 0.59 MB cls model", "text": "ch_ppocr_mobile_v2.0_cls, input [N,3,48,192], output [N,2]. Defer unless upside-down lines appear in benchmarks." },
+        { "label": "Benchmark", "title": "Field exact match + CER per field on synthetic data only", "text": "Never touch dummy-sample-ktp/; no real identity data anywhere. Steps: stock, charset cut, fine-tune on synthetic KTP lines, DB param tuning, quantization." }
+      ]
+    },
+    {
+      "heading": "3. Rejected / deferred",
+      "cards": [
+        { "label": "Rejected", "title": "TrOCR, EasyOCR, Tesseract, Surya, VLMs", "text": "Size (TrOCR 300 MB+), no ONNX route (EasyOCR, Tesseract), GPL-3.0 license trap (Surya), GB-scale VLMs." },
+        { "label": "Deferred", "title": "DocAligner for card alignment", "text": "Apache-2.0, solves document alignment not text OCR; separate spike only if our own internal/detection geometry underperforms." },
+        { "label": "Main accuracy lever", "title": "Fine-tune rec on synthetic KTP lines", "text": "ktp-kit (reference) reports 96.2% NIK-line exact after fine-tuning; author-reported, not reproduced. Re-derive from our own benchmark." }
+      ]
+    }
+  ]
+}
