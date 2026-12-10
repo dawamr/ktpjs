@@ -94,6 +94,10 @@ func main() {
 		report.Invoke(js.ValueOf(payload))
 		return
 	}
+	if payload, ok := runMemoryScenario(scenario); ok {
+		report.Invoke(js.ValueOf(payload))
+		return
+	}
 	res := runScenario(scenario)
 	payload := map[string]any{
 		"scenario": res.Scenario,

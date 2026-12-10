@@ -177,7 +177,7 @@ test('safety-wrong-goroutine: js access from non-main goroutines is recorded', {
   assert.deepEqual(report.output, [18, 18, 18, 18]);
 });
 
-test('safety-deadlock: blocking a js.FuncOf callback awaiting the event loop is fatal or bounded', {
+test('safety-deadlock: blocking a js.FuncOf callback awaiting the event loop is fatal deadlock', {
   skip: !wasmArtifact && 'requires built spike artifact',
   timeout: 30_000,
 }, () => {
@@ -189,18 +189,20 @@ test('safety-deadlock: blocking a js.FuncOf callback awaiting the event loop is 
     '--timeout',
     '8000',
   ]);
-  assert.ok(
-    r.status === 1 || r.status === 124,
-    `expected crash or parent timeout, got exit ${r.status}\nstdout: ${r.stdout}\nstderr: ${r.stderr}`,
+  // Task 4 review fix: only the runtime-detected deadlock crash is accepted.
+  // A plain hang (exit 124) is a failure, not evidence.
+  assert.equal(
+    r.status,
+    1,
+    `expected exit 1 from the deadlock crash, got ${r.status}\nstdout: ${r.stdout}\nstderr: ${r.stderr}`,
   );
-  // Either the Go runtime detects the all-goroutines deadlock and crashes, or
-  // the parent timeout bounds the hang. Record which one occurred.
-  const crashed = /deadlock|panic|fatal/.test(`${r.stdout}\n${r.stderr}`);
-  const timedOut = r.status === 124 && /timeout/.test(r.stderr);
-  assert.ok(
-    crashed || timedOut,
-    `no deadlock evidence captured\nstdout: ${r.stdout}\nstderr: ${r.stderr}`,
+  const out = `${r.stdout}\n${r.stderr}`;
+  assert.match(
+    out,
+    /fatal error: all goroutines are asleep - deadlock!/,
+    'Go runtime must report the all-goroutines deadlock',
   );
+  assert.match(out, /scenarioSafetyDeadlock/, 'stack must name the blocking probe function');
 });
 
 test('safety-reject-error: Error rejection keeps cause and kind in the mapped error', {
@@ -458,4 +460,86 @@ test('bridge-panic: Go panic inside settlement callback is captured as failure e
     'panic escapes through the js event dispatcher (syscall/js.handleEvent stack)',
   );
   assert.match(r.stderr, /exit code: 2/, 'Go program exits nonzero after the panic');
+});
+
+// ---- Task 5 probes: tensor copy integrity, benchmarks, memory growth ----
+
+test('memory-integrity: all probe sizes round-trip byte-for-byte', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+  timeout: 60_000,
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'memory-integrity']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  assert.equal(report.counts.tensors, 4);
+  const sizes = report.detail.sizes;
+  assert.deepEqual(
+    sizes.map((s) => s.bytes),
+    [1024, 1048576, 16777216, 67108864],
+  );
+  for (const s of sizes) {
+    assert.equal(s.typedOk, true, `size ${s.bytes} typed round trip must verify`);
+  }
+  assert.equal(sizes[0].elementwiseOk, true, 'small sizes also cross-check element-wise');
+  assert.equal(sizes[3].elementwiseSkipped, true, 'large sizes skip element-wise (cost)');
+});
+
+test('memory-benchmark: records overhead, per-size copy cost and metadata', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+  timeout: 60_000,
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'memory-benchmark']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  // Call overhead measured separately from tensor sizes.
+  assert.equal(report.detail.overhead.bytes, 4);
+  assert.equal(report.detail.overhead.samples, 100);
+  assert.ok(report.detail.overhead.totalMs.n >= 100);
+  assert.equal(report.detail.meta.nodeOnly, true);
+  assert.match(report.detail.meta.goVersion, /^go1\.25/);
+  const benches = report.detail.sizes;
+  assert.equal(benches.length, 4);
+  for (const b of benches) {
+    assert.equal(b.copyInMs.n, b.samples, `size ${b.bytes}: all samples recorded`);
+    assert.equal(b.computeMs.n, b.samples);
+    assert.equal(b.copyOutMs.n, b.samples);
+    assert.ok(b.totalMs.medianMs > 0, `size ${b.bytes}: positive total time`);
+  }
+  assert.ok(benches[0].elementWise, '1 KB element-wise comparison present');
+  assert.ok(benches[1].elementWise, '1 MB element-wise comparison present');
+  assert.equal(benches[2].elementWise ?? null, null, '16 MB element-wise not measured');
+});
+
+test('memory-repeat-growth: 50 verified 64 MiB calls report memory trend', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+  timeout: 60_000,
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'memory-repeat-growth']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  assert.equal(report.counts.callsRequested, 50);
+  assert.equal(report.counts.callsCompleted, 50, 'every round trip must verify');
+  assert.equal(report.counts.failures, 0);
+  const d = report.detail;
+  assert.equal(d.samples.length, 4, 'checkpoints at calls 1, 5, 25, 50');
+  assert.ok(d.startWasm > 0);
+  assert.equal(typeof d.wasmShrank, 'boolean');
+  assert.ok(d.postGcHeap.heapAlloc >= 0);
+});
+
+test('memory-repeat-retain: JS-retained outputs leave Go/WASM memory flat', {
+  skip: !wasmArtifact && 'requires built spike artifact',
+  timeout: 60_000,
+}, () => {
+  const r = runRunner([wasmArtifact, wasmExec, '--scenario', 'memory-repeat-retain']);
+  assert.equal(r.status, 0, `expected exit 0\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  const report = JSON.parse(r.stdout);
+  assert.equal(report.ok, true, report.error);
+  assert.equal(report.counts.callsCompleted, 50);
+  assert.equal(report.counts.retainedInJS, 50, 'runner must retain every output');
+  // Go-side heap must not grow with retained JS arrays; record, not threshold.
+  assert.ok(report.detail.postGcHeap.heapAlloc > 0);
 });

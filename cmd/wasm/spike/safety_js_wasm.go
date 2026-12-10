@@ -278,14 +278,19 @@ func scenarioSafetyPromiseCallback() map[string]any {
 	probe := js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		atomic.AddInt32(&probeRuns, 1)
 		xs := jsFloat32Array(args[0])
-		return js.Global().Get("Promise").New(js.FuncOf(func(_ js.Value, pargs []js.Value) interface{} {
+		// Task 4 review fix: the Promise executor must be released like any
+		// other js.Func. Promise.New invokes it synchronously, so a deferred
+		// release at scenario scope runs after settlement.
+		executor := js.FuncOf(func(_ js.Value, pargs []js.Value) interface{} {
 			resolve := pargs[0]
 			go func() {
 				jsWait(30) // settle from another goroutine, off the JS thread
 				resolve.Invoke(js.ValueOf(toJSFloats(xs)))
 			}()
 			return nil
-		}))
+		})
+		defer executor.Release()
+		return js.Global().Get("Promise").New(executor)
 	})
 	defer probe.Release()
 	js.Global().Set("__ktpPromiseProbe", probe)

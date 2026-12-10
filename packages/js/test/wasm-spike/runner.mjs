@@ -12,6 +12,8 @@
 //            | safety-wrong-goroutine | safety-deadlock
 //            | safety-reject-error | safety-malformed
 //            | safety-panic-recovered | safety-promise-callback
+//            | memory-integrity | memory-benchmark
+//            | memory-repeat-growth | memory-repeat-retain
 // Exit codes: 0 report.ok; 1 failure/missing artifact; 124 timeout.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -34,11 +36,33 @@ function installFakeRunner(scenario) {
     lateSettles: 0,
     eventLoopTurns: 0,
   };
+  globalThis.__ktpMemComputeMs = -1;
+  globalThis.__ktpRetained = [];
   const lc = globalThis.__ktpLifecycle;
 
   globalThis.__ktpFakeRunner = (input, signal) => {
     lc.runnerCalls++;
     const xs = Array.from(input);
+
+    // ---- Task 5 memory scenarios ----
+    // input is a Uint8Array view over a copy Go made with js.CopyBytesToJS.
+    // The fake compute is a deterministic doubling into a fresh Float32Array;
+    // the compute time is recorded for the Go probe. The resolved value is a
+    // Uint8Array view so Go can time js.CopyBytesToGo separately.
+    if (scenario.startsWith('memory-')) {
+      // Typed-array path: input is a Uint8Array Go filled with js.CopyBytesToJS.
+      if (ArrayBuffer.isView(input)) {
+        const f32 = new Float32Array(input.buffer, input.byteOffset, input.byteLength >> 2);
+        const t0 = performance.now();
+        const out = new Float32Array(f32.length);
+        for (let i = 0; i < f32.length; i++) out[i] = f32[i] * 2;
+        globalThis.__ktpMemComputeMs = performance.now() - t0;
+        if (scenario === 'memory-repeat-retain') globalThis.__ktpRetained.push(out);
+        return Promise.resolve(new Uint8Array(out.buffer, out.byteOffset, out.byteLength));
+      }
+      // Element-wise comparison path (plain JS array, Task 2 conversion).
+      return Promise.resolve(doubled(xs));
+    }
 
     // ---- Task 3 lifecycle scenarios ----
     if (scenario === 'lifecycle-cancel-before') {
@@ -221,6 +245,8 @@ if (isMainThread) {
   const go = new Go();
   const bytes = fs.readFileSync(absoluteWasmPath);
   const { instance } = await WebAssembly.instantiate(bytes, go.importObject);
+  // Task 5 instrumentation: current WebAssembly.Memory buffer size.
+  globalThis.__ktpWasmMemBytes = () => instance.exports.mem.buffer.byteLength;
 
   const timer = setTimeout(() => {
     process.stderr.write(`spike: timeout after ${timeoutMs}ms (scenario: ${scenario})\n`);
@@ -237,6 +263,9 @@ if (isMainThread) {
 
   if (report === null) {
     fail(`go program finished without reporting (scenario: ${scenario})`);
+  }
+  if (scenario.startsWith('memory-')) {
+    report.nodeRSSMB = Number((process.memoryUsage().rss / 1048576).toFixed(1));
   }
   process.stdout.write(`${JSON.stringify(report)}\n`);
   process.exit(report.ok === true ? 0 : 1);

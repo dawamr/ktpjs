@@ -1,6 +1,6 @@
 # THROWAWAY — Phase 3 wasm spike harness
 
-Task 1 only. This is an isolated Node 26 + Go 1.25 `js/wasm` harness, not an SDK API or production bridge. `main_js_wasm.go` has the required `js && wasm` tag; all `syscall/js` references remain under `cmd/wasm`. The Go probe installs callback handlers for a deterministic fake JS Promise runner and reports a structured result. It does not implement the later lifecycle, cancellation, safety, memory, or benchmark probes.
+Throwaway Phase 3 spike harness (plan Tasks 1-5): an isolated Node 26 + Go 1.25 `js/wasm` test driver, not an SDK API or production bridge. `main_js_wasm.go` has the required `js && wasm` tag; all `syscall/js` references remain under `cmd/wasm`. The Go probes install callback handlers for a deterministic fake JS Promise runner and report one structured result per scenario; the full scenario list is maintained in the `runner.mjs` header comment. It does not implement production lifecycle, cancellation, or memory behavior.
 
 ## Classification
 
@@ -8,6 +8,7 @@ Task 1 only. This is an isolated Node 26 + Go 1.25 `js/wasm` harness, not an SDK
 - `bridge.go`, `bridge_js_wasm.go`, `bridge_js_wasm_test.go`: **THROWAWAY** Task 2 spike bridge and probes.
 - `lifecycle.go`, `lifecycle_js_wasm.go`, `lifecycle_js_wasm_test.go`: **THROWAWAY** Task 3 cancellation/termination/goroutine probes (Task 3 also adds a one-line lifecycle dispatch to `main_js_wasm.go`).
 - `safety.go`, `safety_js_wasm.go`, `safety_js_wasm_test.go`: **THROWAWAY** Task 4 wrong-goroutine/deadlock/error-containment probes (Task 4 also adds a one-line safety dispatch to `main_js_wasm.go`).
+- `memory.go`, `memory_js_wasm.go`, `memory_test.go`: **THROWAWAY** Task 5 tensor-copy integrity, benchmark and memory-growth probes (Task 5 also adds a one-line memory dispatch to `main_js_wasm.go`).
 - Node runner/tests and this README: **THROWAWAY** Task 1 spike harness/contract tests.
 - `dist/spike/*`: generated and ignored; **THROWAWAY**, never commit.
 - Make target is spike-only and does not alter `build-wasm`, `make test`, or production entry point.
@@ -20,7 +21,7 @@ make test-wasm-spike
 
 Verified environment (Task 1, 2026-12-10): Go `go1.25.1 darwin/arm64`, Node `v26.13.0`, macOS/arm64. Invocation: `make test-wasm-spike` (builds `dist/spike/ktp-spike.wasm` with `GOOS=js GOARCH=wasm`, copies `$(go env GOROOT)/lib/wasm/wasm_exec.js`, runs `node --test` in `packages/js/test/wasm-spike`). `GOOS=js GOARCH=wasm go test ./cmd/wasm/spike/` fails with `exec format error` (host exec, no Node runner), confirming the custom Node harness is the required test path.
 
-The target builds `dist/spike/ktp-spike.wasm`, copies the active Go toolchain's `lib/wasm/wasm_exec.js`, then runs the Node test harness. `runner.mjs` accepts `success`, `js-reject`, `go-fail`, and `hang` scenarios; a timeout exits 124. No network, dependencies, identity data, models or external assets.
+The target builds `dist/spike/ktp-spike.wasm`, copies the active Go toolchain's `lib/wasm/wasm_exec.js`, then runs the Node test harness. `runner.mjs` dispatches the scenario named by `--scenario`; the list (Task 1 harness contract, bridge, lifecycle, safety, memory) is at the top of `runner.mjs`; a timeout exits 124. No network, dependencies, identity data, models or external assets.
 
 Node's `node:test` contract tests include missing WASM and runtime artifacts, bounded timeout, deterministic success, rejected JS Promise/Go-side failure, and forced Go-side failure. The native Go test checks the JSON report contract. `GOOS=js GOARCH=wasm go test` is not the execution path; use this explicit Node harness.
 
@@ -86,3 +87,49 @@ Added `safety.go` (untagged pure helpers), `safety_js_wasm.go` (tagged scenarios
 Conclusions so far (owner-review evidence, not a decision): wrong-goroutine `syscall/js` access is safe on the single-threaded wasm runtime. Blocking inside a callback awaiting the event loop is a fatal, runtime-detected deadlock (crash, not hang). Panic containment requires a recover inside the callback body. Error mapping keeps cause and category for both `Error` and non-Error rejections. Malformed resolutions are the one uncontrolled gap: silent empty output or a panic instead of a controlled error.
 
 Not covered here: tensor copies and memory measurement (Task 5); browser/Worker verification is Task 6 (optional, not run).
+
+## Task 5 — Tensor copy and repeated-call measurements (2026-12-10)
+
+Added `memory.go` (untagged pure helpers: deterministic fill, FNV-1a checksum, sample statistics), `memory_js_wasm.go` (tagged scenarios: `memory-integrity`, `memory-benchmark`, `memory-repeat-growth`, `memory-repeat-retain`, plus the typed-array round-trip path using `js.CopyBytesToJS`/`js.CopyBytesToGo`), native tests `memory_test.go`, a one-line memory dispatch in `main_js_wasm.go`, and runner.mjs/runner.test.mjs memory behaviors and contract tests. No new dependencies; `syscall/js` stays under `cmd/wasm` behind `js && wasm`.
+
+**Naming deviation (recorded):** the plan lists `memory_js_wasm_test.go`, but the Go toolchain applies an implicit `GOARCH=wasm` build constraint to any file named `*_wasm_test.go`, so such a file never compiles in a native `go test` run. The native tests therefore live in `memory_test.go` and are actually executed by `go test ./...`. The Task 2-4 native test files (`bridge_js_wasm_test.go`, `lifecycle_js_wasm_test.go`, `safety_js_wasm_test.go`) have the same implicit constraint and are currently compiled only under `GOOS=js GOARCH=wasm`; observed, not changed (Task 4 files under review).
+
+Environment: Go `go1.25.1 darwin/arm64`, Node `v26.13.0`, macOS/arm64. Command: `make test-wasm-spike` (31/31 pass, repeated 3x), `make ci` pass, `gofmt -l cmd/wasm` empty, `go test ./...` pass. Timing sources: `time.Now()` inside Go js/wasm for copy-in/copy-out/total, `performance.now()` inside the JS fake runner for compute. Each scenario runs in its own Node process; all measurements are Node-only (no browser evidence).
+
+### Integrity (`memory-integrity`)
+
+Deterministic xorshift-filled float32 tensors round-tripped through the typed-array path (Go allocates a JS `Uint8Array`, `js.CopyBytesToJS`, fake runner doubles into a fresh `Float32Array`, Go `js.CopyBytesToGo` back) and verified byte-for-byte. All four sizes PASS: 1 KiB, 1 MiB, 16 MiB, 64 MiB (256 to 16,777,216 elements). The element-wise path (Task 2 `awaitRunner`, `js.ValueOf` of `[]interface{}` and per-element `Index(i).Float()` reads) is also byte-for-byte correct for 1 KiB and 1 MiB. Raw single-run totals: 1 KiB 2.41 ms, 1 MiB 23.58 ms, 16 MiB 257.29 ms, 64 MiB 1061.92 ms (includes conversion and verification). 16/64 MiB element-wise was skipped, not measured: 4M/16M individual js.Value conversions are prohibitively slow and risk wedging the 60 s harness timeout.
+
+### Benchmark (`memory-benchmark`)
+
+Fixed parameters: warm-up discarded before each sample set; 1 KiB 10 warmup/100 samples, 1 MiB 5/50, 16 MiB 3/20, 64 MiB 2/15; call-overhead phase 10 warmup/100 samples on a 4-byte tensor; element-wise 1 KiB 5/50, 1 MiB 2/20. Statistic: median of recorded samples (min/max/mean/stddev also in the JSON report). Fake compute is a deterministic doubling loop. Raw medians, one run:
+
+| size | copy-in (Go→JS) | compute (JS) | copy-out (JS→Go) | go convert+verify | total | boundary ms/MiB | element-wise total |
+|---|---|---|---|---|---|---|---|
+| 1 KiB | 0.005 ms | 0.001 ms | 0.001 ms | 0.003 ms | 0.051 ms | 5.51 | 0.074 ms (75.1 ms/MiB) |
+| 1 MiB | 0.075 ms | 0.218 ms | 0.022 ms | 1.128 ms | 14.72 ms | 0.097 | 39.996 ms (39.3 ms/MiB) |
+| 16 MiB | 0.688 ms | 3.360 ms | 0.448 ms | 17.432 ms | 284.81 ms | 0.071 | not measured |
+| 64 MiB | 2.819 ms | 13.301 ms | 1.718 ms | 68.699 ms | 1099.50 ms | 0.071 | not measured |
+
+Fixed call overhead (promise + callback machinery + 4-byte copies): median 0.040 ms (min 0.028, max 0.324, n=100).
+
+Honest interpretation, no threshold derived: the typed-array boundary copy itself is cheap (~0.07 ms/MiB combined copy-in+copy-out at 16-64 MiB); the fake compute dominates the phases; and total exceeds the sum of the measured phases by roughly 13 ms/MiB at large sizes, attributable to untimed allocations (the source byte buffer, the doubled reference tensor) and Go GC activity during the loop, each round trip allocating about four tensor-sized buffers. Total is reported as measured; the unattributed remainder is not claimed as copy cost. Element-wise conversion is ~2 orders of magnitude slower per MiB than the typed-array path (39.3 vs 0.097 ms/MiB at 1 MiB). All figures are Node-only; no browser behavior is inferred.
+
+### Repeated calls and memory behavior (`memory-repeat-growth`)
+
+50 repeated 64 MiB float32 round trips, each verified byte-for-byte (50/50 OK, 0 failures). WebAssembly.Memory buffer (read via `instance.exports.mem.buffer.byteLength` in the runner) and Go `runtime.MemStats` at checkpoints:
+
+- call 1: wasm 276,824,064 bytes; heapAlloc 268,461,912; heapSys 272,433,152
+- call 5 / 25 / 50: identical (wasm 276,824,064; heapAlloc 268,461,928; flat)
+- start of scenario (before first tensor): wasm 75,497,472 bytes
+- after `runtime.GC()` twice: heapAlloc drops to 26,368 bytes, but wasm memory stays at 276,824,064 (`wasmShrank: false`)
+
+Observation: Go's wasm memory grows once for the working set (75 MiB → 264 MiB) and never shrinks afterward, even with an empty Go heap after GC. Go heap counters return to baseline after GC, so no Go-side leak is observed across 50 large calls; the wasm memory floor is set by the largest prior working set. This is a short run; no claim of bounded growth beyond 50 calls is made.
+
+### Retained references (`memory-repeat-retain`)
+
+50 repeated 16 MiB round trips where the JS fake runner retains every returned Float32Array in a global array (`retainedInJS: 50`). Go/WASM memory stays flat: wasm 75,497,472 bytes at calls 1/10/25/50 (one initial growth from 25,165,824), Go heapAlloc flat at 67,135,144 (the source tensor stays alive in the scenario), post-GC heapAlloc 26,048. Node process RSS grew to ~1480 MB, consistent with ~800 MB of retained JS arrays plus runtime overhead. Limitation: JS-heap growth is not observable from inside the wasm instance; RSS is process-wide, not per-heap evidence. The finding: JS-side retention of boundary results is invisible to Go instrumentation and must be managed on the JS side.
+
+### Task 5 conclusions (owner-review evidence, not a decision)
+
+Typed-array copies via `js.CopyBytesToJS`/`js.CopyBytesToGo` are byte-for-byte correct at all probe sizes and ~2 orders of magnitude cheaper per MiB than element-wise conversion. Fixed call overhead is tens of microseconds. 50 repeated large calls show no Go-side growth and full verification; Go's wasm memory never shrinks after large tensors within a process lifetime. Largest measured gap to production: these are synthetic tensors and a fake runner on Node; no browser, no real model, no real KTP input, no extrapolation made.
