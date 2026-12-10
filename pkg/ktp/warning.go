@@ -42,6 +42,10 @@ const (
 	// WarningRecognitionFailed: the recognition or decode stage failed; the
 	// document result is partial with every field missing.
 	WarningRecognitionFailed = "RECOGNITION_FAILED"
+	// WarningUnsupportedInput: the submitted bytes are not a decodable
+	// PNG/JPEG image; the document result fails with this warning instead
+	// of the call erroring.
+	WarningUnsupportedInput = "UNSUPPORTED_INPUT"
 )
 
 // WarningCodes lists all warning codes in canonical order. It is shared with
@@ -57,4 +61,5 @@ var WarningCodes = []string{
 	WarningPipelineFailed,
 	WarningCancelled,
 	WarningRecognitionFailed,
+	WarningUnsupportedInput,
 }

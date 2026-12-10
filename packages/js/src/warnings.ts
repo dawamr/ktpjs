@@ -14,6 +14,7 @@ export const WARNING_CODES = [
   'PIPELINE_FAILED',
   'CANCELLED',
   'RECOGNITION_FAILED',
+  'UNSUPPORTED_INPUT',
 ] as const satisfies readonly string[];
 
 export type WarningCode = (typeof WARNING_CODES)[number];

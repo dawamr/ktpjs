@@ -48,6 +48,8 @@ Adopt the spec §6 contract exactly:
   8. `PIPELINE_FAILED`
   9. `CANCELLED`
   10. `RECOGNITION_FAILED`
+  11. `UNSUPPORTED_INPUT` (added Phase 3: un-decodable input fails the
+      document result instead of erroring the call)
 
   The set is expected to grow; additions are additive and recorded in this
   ADR. Phase 1 covers shape only, no recognition behaviour.
