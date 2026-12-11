@@ -74,10 +74,15 @@ __ktpRecognize(pngOrJpegBytes: Uint8Array) -> Promise<string /* ktp.Result JSON 
 7. One instance per worker; initializing twice rejects.
 ## Evidence boundary
 
-All recorded evidence for this entry comes from Node (`make test-wasm`,
-fake runner, no model) and headless Chrome (`make test-wasm-browser-core`,
-production SDK in a real Web Worker). Safari/Firefox untested. Verbatim
-environment and probe results: `packages/js/test/browser/README.md`.
+Phase 3 evidence (Node + HeadlessChrome Worker, fake runner, no model):
+`make test-wasm` and `make test-wasm-browser-core`; verbatim environment
+and probe results: `packages/js/test/browser/README.md`.
+
+Phase 4 spike evidence (Node + HeadlessChrome, real ORT pipeline over the
+synthetic fixture): `make test-ort-node` and `make test-ort-browser`;
+measurements and honesty caveats in
+`docs/research/phase4-measurements.md`. No accuracy claim; real KTP
+accuracy unmeasured; Safari/Firefox untested; model license sign-off open.
 
 ## Reviewer gate
 

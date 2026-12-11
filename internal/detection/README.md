@@ -32,5 +32,7 @@ detector output, plus recognition crop preparation.
   "Preprocessing verified from source"). Channel order in the output
   tensor is B,G,R to match the upstream BGR preprocessing.
 
-Spike scope: axis-aligned boxes only; rotated boxes are out of scope. The
-`Box` type is re-exported from `internal/image`. No external Go dependency.
+Spike scope: axis-aligned boxes only; rotated boxes are out of scope.
+Bilinear resize in recognition crops is not implemented (nearest-neighbor
+in this spike). The `Box` type is re-exported from `internal/image`. No
+external Go dependency. Evidence is synthetic-only; no accuracy claim.

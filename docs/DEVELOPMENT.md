@@ -41,6 +41,10 @@ make tools           # golangci-lint + govulncheck into .bin/
 | `make clean`        | remove `dist/`, `packages/js/dist/`, coverage output             |
 | `make distclean`    | `clean` + remove `.bin/`                                         |
 | `make tools`        | install the pinned linters                                       |
+| `make synthetic-fixtures` | deterministic synthetic KTP fixtures into `dist/synthetic/` (Phase 4 spike) |
+| `make test-ort-node` | Node E2E over the real ORT pipeline + synthetic fixture (spike) |
+| `make test-ort-browser` | HeadlessChrome E2E of the ORT pipeline (spike; Node only otherwise) |
+| `make measure-ort`  | Node + HeadlessChrome measurement harness into `dist/measure/` (spike) |
 
 ## Verification commands
 

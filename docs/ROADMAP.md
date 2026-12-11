@@ -29,7 +29,24 @@ approved approach B (ADR-0001 addendum).
 
 ## Phase 4 – OCR runtime
 
-ONNX Runtime Web evaluation, model integration, detection/recognition, benchmarks on authorized data.
+**Status: spike complete (2026-12-11), pending the stop-and-review gate.**
+The Phase 4 model spike is implemented: PP-OCRv6 small det + rec ONNX
+models (RapidOCR v3.10.0) run end to end through the Go pipeline and the
+JS runner protocol — manifest-verified model delivery with SHA-256
+integrity, ONNX Runtime Web (1.26.0, single-threaded WASM EP) inside the
+SDK worker, Go DB postprocessing + crop/resize (`internal/detection`), Go
+CTC decode (`internal/recognition`, `stubDecoder` deleted), synthetic-only
+E2E in Node and HeadlessChrome, and honest measurements
+(`docs/research/phase4-measurements.md`).
+
+Honesty boundary: synthetic-only evidence; **no accuracy claim** (real KTP
+accuracy is unmeasured); Node + HeadlessChrome only (Safari/Firefox
+untested); stock weights with the per-file license sign-off still open; no
+budget claims. Benchmarks on authorized data, model shipping, and the
+remaining production gaps (fake-runner shim removal, bilinear resize in
+recognition crops, rotated boxes, multi-line alamat, KTP alignment,
+authorized-data benchmark, license sign-off, Safari/Firefox, threaded ORT)
+are still open — see `docs/OPEN-DECISIONS.md`.
 
 ## Phase 5 – SDK
 

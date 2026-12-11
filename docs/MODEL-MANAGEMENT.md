@@ -27,6 +27,13 @@ by actual download against the SHA-256 digests in RapidOCR's
 repo inheritance; the per-file weights license is unverified and owner
 sign-off remains open. No production model shipping until resolved.
 
+Spike status (2026-12-11): these two entries were verified by actual
+download (full SHA-256 + exact byte counts) and ran end to end through the
+Go pipeline and ONNX Runtime Web (single-threaded WASM EP) on the
+synthetic fixture only, in Node and HeadlessChrome. Synthetic-only
+evidence; no accuracy claim; real KTP accuracy unmeasured. The entries are
+spike-promotable but stay blocked on the license sign-off above.
+
 ## Hashing
 
 SHA-256 is the integrity anchor:

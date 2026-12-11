@@ -5,17 +5,27 @@ user's browser** and returns structured, unverified field values for pre-filling
 forms. No backend, no telemetry, no image transmission, no automatic
 persistence.
 
-**Status: Phase 2 core foundation.** Go-native image preprocessing
-primitives (`internal/image`: decode, resize, normalize, tensor), the
-text-line-to-fields parser with field normalization (`internal/parser`), and
-structural NIK validation against the approved region dataset
-(`internal/validation`) are implemented and tested. There is no OCR, no ONNX
-Runtime Web, no model inference and no WASM bridge yet: the parser input is
-already-recognized text lines. The parser is not wired into `cmd/wasm`.
-What exists beyond that: the repo layout, Go and TypeScript result contracts,
-inference interface stubs, model manifest schema and tooling. See
-`docs/OCR-PIPELINE.md` for the per-stage status and
-`docs/superpowers/specs/2026-12-10-ktp-ocr-engine-design.md` for the design.
+**Status: Phase 4 model spike complete (2026-12-11), pending the
+stop-and-review gate.** The full OCR path is wired end to end: Go-native
+preprocessing and parser (`internal/image`, `internal/parser`,
+`internal/validation`), DB text-box postprocessing and crop/resize
+(`internal/detection`), CTC decode (`internal/recognition`), pipeline
+orchestration behind `Detector`/`Recognizer` (`internal/pipeline`), the
+WASM bridge (`cmd/wasm`), and the TS SDK (`packages/js`) with ONNX
+Runtime Web running PP-OCRv6 small det + rec (manifest-verified,
+self-hosted, SHA-256-checked) inside the worker.
+
+Honesty boundary: the spike's evidence is **synthetic-only** (`cmd/synthgen`
+fictitious fixtures); there is **no accuracy claim** and real KTP accuracy
+is unmeasured; evidence covers **Node and HeadlessChrome only**
+(Safari/Firefox untested); models use **stock weights with the per-file
+license sign-off still open**. Measurements and caveats (including the
+~1.5 GB Node RSS note) live in `docs/research/phase4-measurements.md`.
+What remains for production: remove the throwaway legacy fake-runner shim,
+bilinear resize in recognition crops, rotated boxes, multi-line alamat,
+KTP alignment, an authorized-data accuracy benchmark, model license
+sign-off, Safari/Firefox validation, and threaded ORT. See
+`docs/ROADMAP.md` and `docs/OPEN-DECISIONS.md`.
 
 ## Privacy stance
 
@@ -41,16 +51,33 @@ make clean            # remove dist/ and coverage/
 `make help` lists all targets. `make build-wasm` writes
 `dist/wasm/ktp-core.wasm` and copies `wasm_exec.js` next to it.
 
+## Run the Phase 4 spike
+
+Fetch the two verified models (into the gitignored `models/` tree), build,
+and run the ORT pipeline end to end on the synthetic fixture:
+
+```sh
+node scripts/fetch-models.mjs   # download + verify PP-OCRv6 det/rec (ModelScope, download-time only)
+make build                      # ktp-core.wasm + native + JS SDK
+make test-ort-node              # Node E2E over the real ORT pipeline (synthetic fixture)
+make test-ort-browser           # HeadlessChrome E2E, same pipeline in a real worker
+```
+
+`make measure-ort` re-runs the measurement harness and writes
+`dist/measure/report.json` (gitignored). The spike is a wiring proof on
+synthetic data only; see the honesty boundary above.
+
 ## Layout
 
 | Path                                                                | Purpose                                                                                       |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `pkg/ktp`                                                           | Public Go result contract (fields, statuses, warnings).                                       |
-| `internal/{image,detection,recognition,parser,validation,pipeline}` | Go logic packages; image/parser/validation implemented in Phase 2, the rest interfaces/stubs. |
+| `internal/{image,detection,recognition,parser,validation,pipeline}` | Go logic packages; all implemented in Phases 2–4 (detection/recognition joined in the Phase 4 spike). |
 | `cmd/wasm`                                                          | Browser adapter, build tag `js && wasm`; the only `syscall/js` user.                          |
 | `cmd/native`                                                        | Optional native build entry stub.                                                             |
-| `packages/js`                                                       | `@internal/ktp-ocr` TypeScript SDK (API stub; `NOT_IMPLEMENTED`).                             |
-| `models/`                                                           | Manifest only; binaries never in Git.                                                         |
+| `cmd/synthgen`                                                      | Deterministic synthetic KTP-layout fixture generator (fictitious `SINTETIS` values only).     |
+| `packages/js`                                                       | `@internal/ktp-ocr` TypeScript SDK (worker + ORT Web runner).                                 |
+| `models/`                                                           | `manifest.json` only; binaries never in Git (spike models live gitignored in `models/`).      |
 | `scripts/`                                                          | Supply-chain and docs checks.                                                                 |
 | `docs/`                                                             | Architecture, security, privacy, pipeline, model and dev guides; ADRs.                        |
 

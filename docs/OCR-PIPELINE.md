@@ -1,31 +1,46 @@
 # OCR Pipeline
 
-**Status: Phase 2 core implemented (Go-native, no OCR).** The image
-preprocessing primitives, text-line parser and structural NIK validation are
-implemented and tested. No OCR, no model inference, no ONNX Runtime Web and
-no WASM bridge exist yet: those are Phases 3-4. The parser consumes
-already-recognized text lines; nothing in this repo reads text from an image.
+**Status: Phase 4 model spike implemented (2026-12-11).** The image
+preprocessing primitives, text-line parser and structural NIK validation
+are implemented. The OCR path is real end to end: DB text-box
+postprocessing and crop/resize (`internal/detection`), CTC decode
+(`internal/recognition`), pipeline orchestration behind
+`Detector`/`Recognizer`, the WASM bridge, and ONNX Runtime Web (PP-OCRv6
+small det + rec, single-threaded WASM EP) inside the SDK worker. Evidence
+boundary: synthetic-only (`cmd/synthgen` fixtures); no accuracy claim;
+Node + HeadlessChrome only; Safari/Firefox untested; model license
+sign-off open. KTP alignment (stage 2) is not yet implemented.
 
 ## Stages
 
 | #   | Stage                                                                  | Package                                | Phase | Status                                                                                |
 | --- | ---------------------------------------------------------------------- | -------------------------------------- | ----- | ------------------------------------------------------------------------------------- |
 | 1   | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image`                       | 2     | implemented (primitives)                                                              |
-| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | not yet implemented                                                                   |
-| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | not yet implemented                                                                   |
-| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | not yet implemented                                                                   |
+| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | crop primitive implemented; KTP alignment not yet implemented                         |
+| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | spike implemented (DB postprocess + crop/resize; axis-aligned only)                    |
+| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | spike implemented (decodes rec ONNX output; probabilities, no softmax)                 |
 | 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | implemented (text lines)                                                              |
 | 6   | Validation (NIK structure, dates, region codes)                        | `internal/validation`                  | 2     | implemented (structural)                                                              |
-| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | interfaces only                                                                       |
-| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | stub only; async-bridge spike done (ADR-0001 addendum), production bridge not started |
-| 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | not yet implemented                                                                   |
+| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | implemented; wired to real Go stages and the ORT runner in the Phase 4 spike            |
+| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | implemented (promise bridge + production entry; fake runner is legacy-shim only)       |
+| 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | spike implemented (ORT Web 1.26.0, WASM EP, numThreads=1; Node + HeadlessChrome only) |
 
-## What is implemented now (Phase 2)
+## What is implemented now (Phases 2–4 spike)
 
 - **Image input/preprocessing primitives** (`internal/image`): stdlib PNG/JPEG
   decode to tightly packed RGB8, deterministic nearest-neighbor resize, CHW
   float32 normalization in `[0,1]`, tensor adaptation. Generic preprocessing
   only: no document detection or alignment.
+- **DB postprocess + crop/resize** (`internal/detection`, Phase 4 spike):
+  `Boxes` thresholds the detector probability map, labels 8-connected
+  components, unclips axis-aligned boxes and maps them to image space;
+  `CropResize` crops, resizes to height 48, pads and normalizes to
+  `[N,3,48,W]` (BGR channel order). Rotated boxes and bilinear resize in
+  crops are not implemented in the spike.
+- **CTC decode** (`internal/recognition`, Phase 4 spike): `CTCDecoder`
+  turns rec output `[N,T,C]` into `parser.TextLine` values with blank/repeat
+  collapse and mean confidence; the charset comes from the verified rec ONNX
+  metadata, never hardcoded.
 - **Normalization** (`internal/parser`): field-specific, deterministic,
   unambiguous whitespace/format/alias normalization. `Raw` is preserved
   verbatim; only `Value` changes.
@@ -55,7 +70,10 @@ already-recognized text lines; nothing in this repo reads text from an image.
    `docs/REFERENCES.md`, to be reimplemented independently with our own
    geometry model and an explicit "no reliable row" path.
 3. **Detection.** Text-box detection on the aligned card; postprocessing to
-   line boxes. Model and thresholds are decided in Phase 4.
+   line boxes. The Phase 4 spike uses the PP-OCRv6 small det model with
+   `detection.DefaultDBParams()` (thresh 0.3, box thresh 0.5, unclip 1.6,
+   min size 3) and axis-aligned boxes only. KTP alignment is still not
+   implemented; the detector runs on the input image as-is.
 4. **Recognition.** CTC decode per line. The recognizer charset restriction
    (46 KTP characters + blank, with a digit-confusion map) is a candidate
    lever to re-derive from our own metrics.

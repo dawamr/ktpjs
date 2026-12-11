@@ -14,17 +14,19 @@ Phase 3 layout:
 Build (`pnpm --filter @internal/ktp-ocr run build`)
 : `tsc -p tsconfig.build.json` emits declarations, then esbuild bundles `dist/worker.js` and `dist/index.js` as self-contained ESM (platform browser), so `new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })` resolves to a loadable module worker and native-ESM consumers need no bundler config. The worker is ESM (not a classic IIFE) because the ORT wasm glue is loaded with a dynamic `import()`, which classic workers do not support; ORT assets are self-hosted from `${wasmPath}ort/` (default `ort-wasm-simd-threaded.jsep.{mjs,wasm}`).
 
-Status and evidence boundary (Phase 3): the inference runner is a fake
-(Phase 3 fake, same semantics as the Node integration fake); there are no
-real OCR models and no ONNX Runtime Web. Extraction is partial only: the
-Go-side decoder stub returns no text lines, so every field is `missing`
-(`meta.status: "partial"`, `meta.verification: "unverified"`, no verdicts).
-Worker mode is the only mode. Evidence is Node plus headless-Chrome Worker
-only; Safari/Firefox untested (see `../test/browser/README.md`).
+Status and evidence boundary: the SDK runs the real inference path when the
+`models` option is present (ORT Web 1.26.0, single-threaded WASM EP,
+charset from the verified rec ONNX metadata) and falls back to the legacy
+fake runner (synthetic echo, all fields missing) only for legacy tests
+without `models`; that fake shim is throwaway and must be removed before
+promotion. Worker mode is the only mode. Evidence is Node plus
+headless-Chrome Worker only; Safari/Firefox untested (see
+`../test/browser/README.md`). No accuracy claim: synthetic evidence only;
+real KTP accuracy unmeasured.
 
 Phase 4 spike status: the ORT path is wired (`models` option ->
 `createOrtRunner`, charset extracted from the rec ONNX metadata and
 validated against the model's output class count, real Go pipeline: DB
 postprocess, crop/resize, CTC decode). ORT Web 1.26 has no public custom
 model metadata API, so the charset is parsed from the verified ONNX bytes
-themselves (`onnxMetadata.ts`). No accuracy claim: synthetic evidence only.
+themselves (`onnxMetadata.ts`).

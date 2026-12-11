@@ -21,3 +21,8 @@ enforced by `scripts/check-pins.mjs`, Task 7).
 | onnxruntime-web | 1.26.0  | Phase 4 model spike: runs the PP-OCRv6 det/rec forward passes inside the SDK worker (WASM EP, `numThreads = 1`, no WebGPU/threads). Exact-pinned; verified MIT license and WASM asset names `ort-wasm-simd-threaded.{mjs,wasm}` (plus `jsep`/`jspi`/`asyncify` variants) from the installed package. Build-time bundled devDependency only: the published SDK keeps zero external runtime installs; the `.wasm` assets are self-hosted (`ortWasmPath`). |
 
 All are devDependencies. The SDK has zero runtime dependencies.
+
+`onnxruntime-web` 1.26.0 is a Phase 4 spike dependency: it ran the real
+det/rec forward passes in Node and HeadlessChrome only (Safari/Firefox
+untested). Staying on the pinned version through production promotion is
+pending the spike review; no other changes to the runtime dependency set.

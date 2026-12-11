@@ -118,7 +118,7 @@ Per-run RSS: 1182482432, 1493024768, 1492254720, 1492811776, 1513717760,
 1513881600, 1513963520. Per-run heapUsed: 12322360, 12451184, 12360840,
 12402536, 12366496, 12374696, 12377384.
 
-Observation (spike, not a conclusion): RSS jumps by roughly 0.87 GB between the
+Observation (spike, not a conclusion): RSS jumps by roughly 0.97 GB between the
 process baseline and run 2 and stays around 1.5 GB, then does not keep
 climbing run over run. JS `heapUsed` stays flat at ~12.3-12.5 MB, and the
 before/after delta is negative (GC reclaimed more than it retained). The RSS

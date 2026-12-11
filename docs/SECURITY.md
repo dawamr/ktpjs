@@ -36,10 +36,12 @@ Promise-returning entry points (`__ktpInit`, `__ktpRecognize`); the SDK
 never exposes Go or ORT objects to the host app. The SDK manages a classic
 Web Worker that fetches and instantiates the WASM core (`worker.ts`,
 `wasmLoader.ts`); the worker terminates on `dispose()`, and a crashed
-worker is terminated and the instance becomes unusable. In Phase 3 the
-worker installs a fake inference runner (no models, no ONNX Runtime Web,
-no network at runtime); real inference arrives in Phase 4 inside this same
-worker, wrapped as a small TS `InferenceRunner`.
+worker is terminated and the instance becomes unusable. Since the Phase 4 spike the worker runs the
+real inference path: with the `models` option it loads manifest-verified
+PP-OCRv6 models and runs ONNX Runtime Web (single-threaded WASM EP) inside
+the same worker, wrapped as a small TS `InferenceRunner`. Without `models`
+it falls back to the explicit legacy fake shim (no models, no network),
+kept only for legacy tests and to be removed before promotion.
 
 ## Model integrity
 
