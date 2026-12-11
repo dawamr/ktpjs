@@ -318,3 +318,137 @@ func TestRunPassesDetectorBoxesToDecoder(t *testing.T) {
 		}
 	}
 }
+
+// boxedLine builds one decoded text line with geometry.
+func boxedLine(text string, x0, y0, x1, y1 int) parser.TextLine {
+	return parser.TextLine{Text: text, Box: &parser.Box{X0: x0, Y0: y0, X1: x1, Y1: y1}}
+}
+
+// layoutPipeline builds a pipeline with the layout row-reconstruction path on.
+func layoutPipeline(d Detector, r Recognizer, dec TextDecoder) Pipeline {
+	p := newPipeline(d, r, dec)
+	p.Layout = true
+	return p
+}
+
+func TestRunLayoutLabelValueTwoBoxes(t *testing.T) {
+	lines := []parser.TextLine{
+		boxedLine("NIK", 40, 10, 150, 30),
+		boxedLine("3201010101800001", 300, 10, 700, 30),
+		boxedLine("Nama", 40, 40, 150, 60),
+		boxedLine("BUDI SANTOSO", 300, 40, 700, 60),
+	}
+	p := layoutPipeline(&countingDetector{}, &countingRecognizer{}, &countingDecoder{lines: lines})
+
+	result := p.Run(context.Background(), validTensor())
+
+	nik := result.Fields[ktp.FieldNIK]
+	if nik.Status != ktp.StatusOK || nik.Value == nil || *nik.Value != "3201010101800001" {
+		t.Errorf("nik = %q %v, want ok 3201010101800001", nik.Status, nik.Value)
+	}
+	nama := result.Fields[ktp.FieldNama]
+	if nama.Status != ktp.StatusOK || nama.Value == nil || *nama.Value != "BUDI SANTOSO" {
+		t.Errorf("nama = %q %v, want ok BUDI SANTOSO", nama.Status, nama.Value)
+	}
+}
+
+func TestRunLayoutNoBoxesIsAllMissingPartial(t *testing.T) {
+	// Layout on but the legacy fake detector supplies no geometry: every
+	// line is dropped by row grouping and the result is all-missing partial.
+	p := layoutPipeline(&countingDetector{}, &countingRecognizer{}, &countingDecoder{lines: happyLines()})
+
+	result := p.Run(context.Background(), validTensor())
+
+	if result.Meta.Status != ktp.ProcessingPartial {
+		t.Errorf("status = %q, want partial", result.Meta.Status)
+	}
+	assertAllFieldsMissing(t, result)
+}
+
+func TestRunLayoutNIKRepair(t *testing.T) {
+	lines := []parser.TextLine{
+		boxedLine("NIK : 3ZO1O1O1O1800OO1", 40, 10, 500, 30),
+		boxedLine("Nama : BUDI", 40, 40, 400, 60),
+		boxedLine("Tempat/Tgl Lahir : BANDUNG, 01-01-1990", 40, 70, 600, 90),
+		boxedLine("Jenis Kelamin : LAKI-LAKI", 40, 100, 400, 120),
+	}
+	p := layoutPipeline(&countingDetector{}, &countingRecognizer{}, &countingDecoder{lines: lines})
+
+	result := p.Run(context.Background(), validTensor())
+
+	nik := result.Fields[ktp.FieldNIK]
+	if nik.Status != ktp.StatusInvalid {
+		t.Errorf("nik status = %q, want invalid (repaired)", nik.Status)
+	}
+	if nik.Value == nil || *nik.Value != "3201010101800001" {
+		t.Errorf("nik value = %v, want repaired 3201010101800001", nik.Value)
+	}
+	found := false
+	for _, w := range nik.Warnings {
+		if w.Code == ktp.WarningNIKRepaired && w.Suggestion == "3ZO1O1O1O1800OO1" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("nik warnings = %v, want NIK_REPAIRED with the original as suggestion", nik.Warnings)
+	}
+	if result.Fields[ktp.FieldNama].Status != ktp.StatusOK {
+		t.Errorf("nama status = %q, want ok", result.Fields[ktp.FieldNama].Status)
+	}
+}
+
+func TestRunLayoutNIKInvalidRegion(t *testing.T) {
+	lines := []parser.TextLine{
+		boxedLine("NIK : 9999990101010001", 40, 10, 500, 30),
+	}
+	p := layoutPipeline(&countingDetector{}, &countingRecognizer{}, &countingDecoder{lines: lines})
+
+	result := p.Run(context.Background(), validTensor())
+
+	nik := result.Fields[ktp.FieldNIK]
+	if nik.Status != ktp.StatusInvalid {
+		t.Errorf("nik status = %q, want invalid", nik.Status)
+	}
+	if nik.Value == nil || *nik.Value != "9999990101010001" {
+		t.Errorf("nik value = %v, want the invalid value kept", nik.Value)
+	}
+	found := false
+	for _, w := range nik.Warnings {
+		if w.Code == ktp.WarningNIKRegionUnknown {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("nik warnings = %v, want %s", nik.Warnings, ktp.WarningNIKRegionUnknown)
+	}
+}
+
+func TestRunLayoutEmptyLinesAllMissing(t *testing.T) {
+	p := layoutPipeline(&countingDetector{}, &countingRecognizer{}, &countingDecoder{})
+
+	result := p.Run(context.Background(), validTensor())
+
+	if result.Meta.Status != ktp.ProcessingPartial {
+		t.Errorf("status = %q, want partial", result.Meta.Status)
+	}
+	assertAllFieldsMissing(t, result)
+}
+
+func TestRunLegacyPathIgnoresBoxes(t *testing.T) {
+	// Layout off is the Phase 4 behavior: parser.ParseLines on the text,
+	// geometry never used even when boxes are attached.
+	lines := []parser.TextLine{
+		boxedLine("NIK : 3201010101800001", 40, 10, 900, 30),
+		boxedLine("Nama : BUDI SANTOSO", 40, 40, 900, 60),
+	}
+	p := newPipeline(&countingDetector{}, &countingRecognizer{}, &countingDecoder{lines: lines})
+
+	result := p.Run(context.Background(), validTensor())
+
+	if got := result.Fields[ktp.FieldNIK]; got.Status != ktp.StatusOK || got.Value == nil || *got.Value != "3201010101800001" {
+		t.Errorf("nik = %q %v, want ok 3201010101800001", got.Status, got.Value)
+	}
+	if got := result.Fields[ktp.FieldNama]; got.Status != ktp.StatusOK {
+		t.Errorf("nama status = %q, want ok", got.Status)
+	}
+}

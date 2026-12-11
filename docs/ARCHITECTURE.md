@@ -14,22 +14,30 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
 - **Go core** (`pkg/ktp` public types, `internal/*` logic). Packages:
   `image` (decode/normalize/resize/tensor conversion), `detection` (DB
   detection postprocessing: box extraction, crop/resize), `recognition`
-  (CTC decode), `parser` (text to KTP fields), `validation` (NIK structure,
-  dates, region codes), `pipeline` (orchestration). **Phase 4 spike status:**
-  `image`, `detection`, `recognition`, `parser`, `validation` and pipeline
-  orchestration (`internal/pipeline`) are implemented; the pipeline runs
-  over the `Detector`/`Recognizer` interfaces with the real Go stages
+  (CTC decode), `layout` (row reconstruction: rows, label/value split,
+  continuations; pure geometry, no OCR), `parser` (text to KTP fields),
+  `validation` (NIK structure, dates, region codes, conservative numeric
+  repair), `pipeline` (orchestration). **Phase 4 spike status:**
+  `image`, `detection`, `recognition`, `layout`, `parser`, `validation` and
+  pipeline orchestration (`internal/pipeline`) are implemented; the pipeline
+  runs over the `Detector`/`Recognizer` interfaces with the real Go stages
   (DB postprocess + crop/resize, CTC decode). The `stubDecoder` is gone.
   `detection.DBDetector` normalizes, calls the neural det forward, runs
   `Boxes`, and crops/resizes for recognition; `recognition.CTCDecoder`
-  decodes recognizer output. KTP alignment (rectification), rotated boxes
-  and multi-line alamat joining remain unimplemented. The pipeline depends
+  decodes recognizer output. KTP alignment (rectification) and rotated
+  boxes remain unimplemented. Multi-line alamat joining is implemented in
+  `layout.AttachContinuations` on the layout path. The pipeline depends
   only on:
 
   ```go
-  type Detector interface   { Detect(ctx context.Context, in Tensor) (Tensor, error) }
+  type Detector interface   { Detect(ctx context.Context, in Tensor) (Tensor, []parser.Box, error) }
   type Recognizer interface { Recognize(ctx context.Context, in Tensor) (Tensor, error) }
   ```
+
+  With `Pipeline.Layout` on (real runs), decoded lines go through
+  `internal/layout` row reconstruction and `parser.ParseRows`, then
+  `validation.RepairNumericFields` and the NIK consistency check; with
+  `Layout` off the exact Phase 4 legacy path (`parser.ParseLines`) runs.
 
   Exact signatures, tensor shape and batching are Phase 1 contracts and may
   change before implementation exists (ADR-0001). The Phase 3 async-bridge

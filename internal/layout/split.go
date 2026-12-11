@@ -3,8 +3,6 @@ package layout
 import (
 	"math"
 	"strings"
-
-	imgpkg "ktp-ocr/internal/image"
 )
 
 // valueColumnFraction is the fallback value-column x as a fraction of the
@@ -142,7 +140,7 @@ func splitLine(l Line, valueX int) (labelText, valueText string) {
 	return text[:cut], text[cut:]
 }
 
-func proportionalCut(text string, b *imgpkg.Box, valueX int) int {
+func proportionalCut(text string, b *Box, valueX int) int {
 	width := b.X1 - b.X0
 	if width <= 0 {
 		return len(text)

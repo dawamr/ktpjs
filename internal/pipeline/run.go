@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	"ktp-ocr/internal/layout"
 	"ktp-ocr/internal/parser"
 	"ktp-ocr/internal/validation"
 	"ktp-ocr/pkg/ktp"
@@ -22,13 +23,18 @@ type TextDecoder interface {
 	Decode(ctx context.Context, in Tensor, boxes []parser.Box) ([]parser.TextLine, error)
 }
 
-// Pipeline orchestrates tensor -> Detect -> Recognize -> Decode -> parse ->
-// NIK consistency validation. It depends only on the stage interfaces.
+// Pipeline orchestrates tensor -> Detect -> Recognize -> Decode -> row
+// reconstruction -> parse -> NIK repair/consistency validation. It depends
+// only on the stage interfaces.
 type Pipeline struct {
 	Detector     Detector
 	Recognizer   Recognizer
 	Decoder      TextDecoder
 	ModelVersion string // reported in meta.modelVersion; "" becomes "unknown"
+	// Layout switches row reconstruction on (real runs) or off (Phase 4
+	// legacy behavior: parser.ParseLines straight on the decoded text,
+	// geometry ignored). See Run.
+	Layout bool
 }
 
 // Run executes the pipeline over an already-decoded input tensor (the
@@ -72,11 +78,49 @@ func (p Pipeline) Run(ctx context.Context, in Tensor) ktp.Result {
 		return p.finish(start, p.recognitionFailure(err))
 	}
 
-	result := parser.ParseLines(lines)
+	var result ktp.Result
+	if p.Layout {
+		// Row reconstruction path: group decoded lines into rows, split
+		// label/value columns, join alamat continuations, parse rows, then
+		// apply the conservative numeric repair. Lines without boxes (a
+		// legacy/fake source) are dropped by row grouping: zero rows is not
+		// an error, the result is all-missing partial per contract.
+		result = runLayoutRows(lines)
+	} else {
+		// Legacy Phase 4 path: byte-identical to the pre-layout pipeline.
+		result = parser.ParseLines(lines)
+	}
 	result.Warnings = append(result.Warnings, validation.AddNIKConsistencyWarnings(result.Fields)...)
 	result.Meta.ModelVersion = p.modelVersion()
 	result.Meta.Status = processingStatus(result.Fields)
 	return p.finish(start, result)
+}
+
+// runLayoutRows reconstructs rows from the decoded lines and parses them.
+// Numeric repair runs before the NIK consistency check so it sees repaired
+// values. The parser never sees geometry: rows are pure label/value text.
+func runLayoutRows(lines []parser.TextLine) ktp.Result {
+	rows, _ := layout.GroupRows(toLayoutLines(lines))
+	valueX := layout.ValueColumn(rows)
+	rows, _ = layout.AttachContinuations(rows, valueX)
+	split := make([]parser.Row, 0, len(rows))
+	for _, r := range rows {
+		label, value, conf := layout.SplitRow(r, valueX)
+		split = append(split, parser.Row{Label: label, Value: value, Confidence: conf})
+	}
+	result := parser.ParseRows(split)
+	result.Warnings = append(result.Warnings, validation.RepairNumericFields(result.Fields)...)
+	return result
+}
+
+// toLayoutLines copies parser.TextLines into layout Lines. The box types are
+// the same (layout.Box = parser.Box), so the pointers carry over unchanged.
+func toLayoutLines(lines []parser.TextLine) []layout.Line {
+	out := make([]layout.Line, len(lines))
+	for i, l := range lines {
+		out[i] = layout.Line{Text: l.Text, Confidence: l.Confidence, Box: l.Box}
+	}
+	return out
 }
 
 // detectorFailure maps a detector error to a failed result: a cancellation

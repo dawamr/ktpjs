@@ -3,15 +3,16 @@ package image
 import (
 	"errors"
 	"fmt"
+
+	"ktp-ocr/internal/parser"
 )
 
 // Box is a rectangle with inclusive minimum and exclusive maximum
-// coordinates. Boxes produced by postprocessing are clamped to the image
-// bounds; Crop clamps partially out-of-bounds boxes and rejects boxes with
-// no overlap with the source.
-type Box struct {
-	X0, Y0, X1, Y1 int
-}
+// coordinates. It is parser.Box: the carrier shared with the decode stage
+// and the layout package (detection aliases it too). Boxes produced by
+// postprocessing are clamped to the image bounds; Crop clamps partially
+// out-of-bounds boxes and rejects boxes with no overlap with the source.
+type Box = parser.Box
 
 // Crop extracts the box region from src as a new tightly packed image.
 // The box is clamped to the source bounds; a box that does not overlap the

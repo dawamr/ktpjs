@@ -3,11 +3,11 @@ package layout
 import (
 	"testing"
 
-	imgpkg "ktp-ocr/internal/image"
+	"ktp-ocr/internal/parser"
 )
 
 func ln(text string, x0, y0, x1, y1 int) Line {
-	return Line{Text: text, Box: &imgpkg.Box{X0: x0, Y0: y0, X1: x1, Y1: y1}}
+	return Line{Text: text, Box: &parser.Box{X0: x0, Y0: y0, X1: x1, Y1: y1}}
 }
 
 func lnConf(text string, conf float64, x0, y0, x1, y1 int) Line {

@@ -3,16 +3,22 @@
 // decoding, no OCR, no model calls, and no parser import, so it can be used
 // and tested with synthetic geometry alone.
 //
-// Box geometry uses image.Box (inclusive min, exclusive max, image
-// coordinates) as the local carrier. Lines without a box have no geometry
-// and cannot take part in row reconstruction.
+// Box geometry uses parser.Box (inclusive min, exclusive max, image
+// coordinates) as the carrier; image.Box is an alias of the same type.
+// Lines without a box have no geometry and cannot take part in row
+// reconstruction.
 package layout
 
 import (
 	"sort"
 
-	imgpkg "ktp-ocr/internal/image"
+	"ktp-ocr/internal/parser"
 )
+
+// Box is the layout carrier for line geometry. It is parser.Box: the same
+// type the decode stage attaches to TextLine, so the pipeline passes boxes
+// across without conversion. (image.Box is an alias of parser.Box too.)
+type Box = parser.Box
 
 // Line is one recognized text line with optional box geometry. Text and
 // Confidence mirror parser.TextLine; Box is nil when the source stage had no
@@ -20,7 +26,7 @@ import (
 type Line struct {
 	Text       string
 	Confidence *float64
-	Box        *imgpkg.Box
+	Box        *Box
 }
 
 // Row is one reconstructed row: its lines sorted by x, and CY the row
@@ -87,7 +93,7 @@ func GroupRows(lines []Line) ([]Row, Stats) {
 	return rows, stats
 }
 
-func center(b *imgpkg.Box) float64 { return float64(b.Y0+b.Y1) / 2 }
+func center(b *Box) float64 { return float64(b.Y0+b.Y1) / 2 }
 
 func rowCenterY(r Row) float64 {
 	sum := 0.0

@@ -112,6 +112,8 @@ func ktpInit(this js.Value, args []js.Value) interface{} {
 			Recognizer:   &jsRecognizer{fn: recognize, timeout: defaultRunnerTimeout},
 			Decoder:      decoder,
 			ModelVersion: modelVersion,
+			// Real runs use row reconstruction (Phase 4 layout path).
+			Layout: true,
 		}
 		resolve.Invoke()
 	})

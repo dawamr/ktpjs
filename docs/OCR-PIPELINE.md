@@ -19,8 +19,9 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
 | 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | crop primitive implemented; KTP alignment not yet implemented                         |
 | 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | spike implemented (DB postprocess + crop/resize; axis-aligned only)                   |
 | 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | spike implemented (decodes rec ONNX output; probabilities, no softmax)                |
-| 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | implemented (text lines)                                                              |
-| 6   | Validation (NIK structure, dates, region codes)                        | `internal/validation`                  | 2     | implemented (structural)                                                              |
+| 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | implemented (text lines, plus structured rows for the layout path)                    |
+| 5b  | Row reconstruction (rows, label/value split, continuations)            | `internal/layout`                      | 4     | implemented (pure geometry; runs between decode and parse when `Layout` is on)        |
+| 6   | Validation (NIK structure, dates, region codes, numeric repair)        | `internal/validation`                  | 2–4   | implemented (structural)                                                              |
 | 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | implemented; wired to real Go stages and the ORT runner in the Phase 4 spike          |
 | 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | implemented (promise bridge + production entry; fake runner is legacy-shim only)      |
 | 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | spike implemented (ORT Web 1.26.0, WASM EP, numThreads=1; Node + HeadlessChrome only) |
@@ -47,7 +48,24 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
 - **Parser on text lines** (`internal/parser`): `ParseLines` turns
   already-recognized text lines into the full result contract, all 14 fields,
   with duplicate/missing/malformed label handling and status semantics.
-  No OCR, no image input, no model calls.
+  No OCR, no image input, no model calls. `ParseRows` is the structured-row
+  form used by the layout path (same semantics, label/value already split).
+- **Row reconstruction** (`internal/layout`, Phase 4): pure-Go, geometry
+  only. `GroupRows` clusters decoded lines by center-y (tolerance
+  0.55 x median box height), `ValueColumn` estimates the value-column x,
+  `SplitRow` splits label/value (first colon, else nearest space to the
+  proportional cut), and `AttachContinuations` joins label-less continuation
+  rows under alamat/nama/pekerjaan. No OCR correction, no vocabulary beyond
+  the alamat wrap prefix. The pipeline runs it between decode and parse when
+  `Pipeline.Layout` is on (real runs); `Layout: false` keeps the exact
+  Phase 4 legacy behavior.
+- **Numeric repair** (`internal/validation`, Phase 4): `RepairNIK` strips
+  separators, maps a small explicit OCR confusion set to digits, and accepts
+  a candidate only when it passes structural `ValidateNIK`; no digit is ever
+  inserted. The pipeline's `RepairNumericFields` applies it to the NIK
+  (repaired value keeps status `invalid` with a `NIK_REPAIRED` warning, the
+  original as suggestion) and a structurally-gated confusion cleanup to
+  numeric-only date values. Free text is never touched.
 - **Structural NIK validation** (`internal/validation`): 16 ASCII digits,
   six-digit region prefix from the generated wilayah table, birth-date
   structure (female day +40, two-digit year with both centuries 19YY/20YY
