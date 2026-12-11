@@ -1,3 +1,32 @@
 # internal/detection
 
-Document detection and alignment, plus text-box postprocessing. (Phase 2+.)
+Document text-box postprocessing for the DB (Differentiable Binarization)
+detector output, plus recognition crop preparation.
+
+- `db.go`: `Boxes` thresholds the detector probability map at `Thresh`,
+  labels 8-connected components, scores each by mean probability, drops
+  components below `BoxThresh` or `MinSize`, unclips each axis-aligned box
+  by `delta = UnclipRatio * area / perimeter`, and maps boxes back to the
+  original image size. Zero boxes yields `ErrNoTextBoxes`, which callers
+  must map to a failed document, not a fake partial result. Non-finite
+  (NaN/Inf) probabilities fail closed with an error. At most `MaxBoxes`
+  (default 1000) components are considered, in scan order (top-to-bottom,
+  left-to-right); components beyond the cap are dropped deterministically.
+  The cap bounds peak memory on adversarial masks (a checkerboard map can
+  produce one component per pixel); scan-order capping rather than
+  score-based selection is what keeps the cap O(1) extra memory.
+- `crop.go`: `CropResize` crops each box from the RGB8 source, resizes to
+  the recognition height (48) keeping aspect, right-pads the batch to a
+  common width, normalizes to `(x/255 - 0.5) / 0.5`, and returns a
+  `[N,3,48,W]` tensor. Boxes are sorted top-to-bottom then left-to-right
+  (defensively; input from `Boxes` is already sorted). Each crop's target
+  size is computed from the box before any allocation and checked against
+  a running batch budget of `MaxTotalBytes/4` float32 elements, so an
+  oversized batch fails early instead of allocating crop by crop. A crop
+  wider than `MaxRecWidth` (1280) after scaling is clamped to that width,
+  so one wide line cannot pad the whole batch to its width. Padding is
+  0.0: PaddleOCR pads the already-normalized recognition tensor with
+  zeros (gray 127.5 pre-normalization), not black.
+
+Spike scope: axis-aligned boxes only; rotated boxes are out of scope. The
+`Box` type is re-exported from `internal/image`. No external Go dependency.
