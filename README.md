@@ -1,84 +1,155 @@
-# KTP OCR Engine
+<div align="center">
 
-An internal, reusable SDK that reads an Indonesian KTP photo **entirely in the
-user's browser** and returns structured, unverified field values for pre-filling
-forms. No backend, no telemetry, no image transmission, no automatic
-persistence.
+# 🪪 KTP OCR Engine
 
-**Status: Phase 4 model spike complete (2026-12-11), pending the
-stop-and-review gate.** The full OCR path is wired end to end: Go-native
-preprocessing and parser (`internal/image`, `internal/parser`,
-`internal/validation`), DB text-box postprocessing and crop/resize
-(`internal/detection`), CTC decode (`internal/recognition`), pipeline
-orchestration behind `Detector`/`Recognizer` (`internal/pipeline`), the
-WASM bridge (`cmd/wasm`), and the TS SDK (`packages/js`) with ONNX
-Runtime Web running PP-OCRv6 small det + rec (manifest-verified,
-self-hosted, SHA-256-checked) inside the worker.
+**Baca foto KTP langsung di browser. Tanpa server, tanpa unggah, tanpa pelacakan.**
 
-Honesty boundary: the spike's evidence is **synthetic-only** (`cmd/synthgen`
-fictitious fixtures); there is **no accuracy claim** and real KTP accuracy
-is unmeasured; evidence covers **Node and HeadlessChrome only**
-(Safari/Firefox untested); models use **stock weights with the per-file
-license sign-off still open**. Measurements and caveats (including the
-~1.5 GB Node RSS note) live in `docs/research/phase4-measurements.md`.
-What remains for production: remove the throwaway legacy fake-runner shim,
-bilinear resize in recognition crops, rotated boxes, multi-line alamat,
-KTP alignment, an authorized-data accuracy benchmark, model license
-sign-off, Safari/Firefox validation, and threaded ORT. See
-`docs/ROADMAP.md` and `docs/OPEN-DECISIONS.md`.
+[![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white)](go.mod)
+[![WASM](https://img.shields.io/badge/WebAssembly-ready-654FF0?logo=webassembly&logoColor=white)](cmd/wasm)
+[![ONNX Runtime Web](https://img.shields.io/badge/ONNX%20Runtime-Web-005CED?logo=onnx&logoColor=white)](packages/js)
+[![TypeScript](https://img.shields.io/badge/TypeScript-SDK-3178C6?logo=typescript&logoColor=white)](packages/js)
+[![Privacy](https://img.shields.io/badge/privasi-100%25%20di%20perangkat-2EA44F)](docs/PRIVACY.md)
 
-## Privacy stance
+</div>
 
-Images never leave the device. OCR output is unverified and NIK validation is
-structural only: it never implies identity verification. The host app must let
-the user review and correct every pre-filled field before submission. Details
-in `docs/PRIVACY.md` and `docs/SECURITY.md`.
+SDK internal yang dapat dipakai ulang untuk membaca foto KTP Indonesia
+**sepenuhnya di browser pengguna**, lalu mengembalikan nilai field terstruktur
+yang **belum terverifikasi** untuk mengisi formulir otomatis.
 
-## Quick start
+> Tidak ada backend. Tidak ada telemetri. Gambar tidak pernah dikirim.
+> Tidak ada penyimpanan otomatis.
 
-Prerequisites: Go 1.25, Node 26 (pinned in `.nvmrc`), pnpm 10.
+## ✨ Kenapa proyek ini
+
+|                          |                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| 🔒 **Privasi dulu**      | Seluruh proses jalan di perangkat. Gambar tidak keluar dari browser.                |
+| 🧩 **Modular**           | Inti dalam Go dikompilasi ke WASM, dibungkus SDK TypeScript dan ONNX Runtime Web.   |
+| 🧾 **Hasil yang jujur**  | Tiap field membawa `value`, `raw`, `confidence`, `status` dan `warnings`.           |
+| 🛡️ **Rantai pasok aman** | Model di-host sendiri dan diverifikasi SHA-256. Bobot model tidak pernah masuk Git. |
+| 🧪 **Bisa diuji**        | Fixture sintetis fiktif, pengujian kontrak, dan harness paritas lokal.              |
+
+## 🔬 Cara kerja
+
+```text
+Foto KTP
+  └─► Pra-proses (Go)
+        └─► Deteksi teks (PP-OCRv6 det, ONNX)
+              └─► Pengenalan teks (PP-OCRv6 rec, ONNX + CTC)
+                    └─► Rekonstruksi baris & kolom nilai (Go)
+                          └─► Parser + validasi struktural NIK (Go)
+                                └─► 14 field: value · raw · confidence · status · warnings
+```
+
+Go memiliki seluruh pipeline di balik antarmuka `Detector`, `Recognizer` dan
+`TextDecoder`. Adaptor `syscall/js` di `cmd/wasm` menjembatani Go dengan worker
+TypeScript yang menjalankan ONNX Runtime Web. Keputusan arsitektur ada di
+[`docs/adr`](docs/adr).
+
+## 🔐 Sikap privasi
+
+- Gambar **tidak pernah** meninggalkan perangkat.
+- Hasil OCR **belum terverifikasi** (`meta.verification = "unverified"`).
+- Validasi NIK hanya **struktural**. Ini bukan verifikasi identitas.
+- Aplikasi pemanggil **wajib** membiarkan pengguna meninjau dan memperbaiki
+  setiap field sebelum dikirim.
+
+Detail ada di [`docs/PRIVACY.md`](docs/PRIVACY.md) dan
+[`docs/SECURITY.md`](docs/SECURITY.md).
+
+## 📍 Status
+
+Fase 1 sampai 3 selesai, begitu pula spike model Fase 4. Jalur OCR penuh sudah
+terhubung ujung ke ujung: pra-proses dan parser di Go, pasca-proses deteksi,
+decode CTC, rekonstruksi baris, SDK TypeScript, dan ONNX Runtime Web yang
+menjalankan PP-OCRv6 small di dalam worker. Ada juga contoh aplikasi React di
+[`examples/react`](examples/react) dengan tab **Review** dan tab **Compare**.
+
+**Batas kejujuran (baca ini):**
+
+- ⚠️ **Belum ada klaim akurasi.** Akurasi pada KTP asli belum diukur dengan data
+  kebenaran. Bukti saat ini berupa fixture sintetis dan perbandingan jumlah
+  field terbaca terhadap pustaka lain, yang bukan ukuran akurasi.
+- 🌐 Pengujian baru mencakup **Node dan HeadlessChrome**. Safari dan Firefox
+  belum diuji.
+- 📄 Model memakai **bobot bawaan**. Persetujuan lisensi per berkas bobot
+  **masih terbuka**.
+- 💾 Node bisa memakai sekitar 1,5 GB RSS saat pengujian (reservasi memori
+  linear WASM, belum terbukti sebagai kebocoran).
+
+Yang tersisa menuju produksi: hapus shim runner palsu lama, kotak teks
+berputar, alamat multi-baris, perataan kartu, benchmark akurasi dengan data
+yang diotorisasi, persetujuan lisensi model, validasi Safari dan Firefox, serta
+ORT multi-thread. Lihat [`docs/ROADMAP.md`](docs/ROADMAP.md) dan
+[`docs/OPEN-DECISIONS.md`](docs/OPEN-DECISIONS.md). Pengukuran lengkap ada di
+[`docs/research/phase4-measurements.md`](docs/research/phase4-measurements.md).
+
+## 🚀 Mulai cepat
+
+Prasyarat: Go 1.25, Node 26 (dipin di `.nvmrc`), pnpm 10.
 
 ```sh
-pnpm install          # install JS devDependencies
-make tools            # install pinned golangci-lint + govulncheck into .bin/
+pnpm install          # pasang devDependencies JS
+make tools            # pasang golangci-lint dan govulncheck terpin ke .bin/
 make test             # go test ./... + pnpm -r test
 make lint             # golangci-lint run + biome check .
 make build            # build-wasm + build-native + build-js
 make check            # check-pins + check-manifest + check-docs
-make clean            # remove dist/ and coverage/
+make clean            # hapus dist/ dan coverage/
 ```
 
-`make help` lists all targets. `make build-wasm` writes
-`dist/wasm/ktp-core.wasm` and copies `wasm_exec.js` next to it.
+`make help` menampilkan semua target. `make build-wasm` menulis
+`dist/wasm/ktp-core.wasm` dan menyalin `wasm_exec.js` di sampingnya.
 
-## Run the Phase 4 spike
+### Jalankan pipeline OCR
 
-Fetch the two verified models (into the gitignored `models/` tree), build,
-and run the ORT pipeline end to end on the synthetic fixture:
+Unduh dua model terverifikasi (ke pohon `models/` yang di-ignore Git), build,
+lalu jalankan pipeline ORT ujung ke ujung pada fixture sintetis:
 
 ```sh
-node scripts/fetch-models.mjs   # download + verify PP-OCRv6 det/rec (ModelScope, download-time only)
-make build                      # ktp-core.wasm + native + JS SDK
-make test-ort-node              # Node E2E over the real ORT pipeline (synthetic fixture)
-make test-ort-browser           # HeadlessChrome E2E, same pipeline in a real worker
+node scripts/fetch-models.mjs   # unduh + verifikasi PP-OCRv6 det/rec (hanya saat unduh)
+make build                      # ktp-core.wasm + native + SDK JS
+make test-ort-node              # E2E Node dengan pipeline ORT asli (fixture sintetis)
+make test-ort-browser           # E2E HeadlessChrome di worker sungguhan
 ```
 
-`make measure-ort` re-runs the measurement harness and writes
-`dist/measure/report.json` (gitignored). The spike is a wiring proof on
-synthetic data only; see the honesty boundary above.
+`make measure-ort` menjalankan ulang harness pengukuran dan menulis
+`dist/measure/report.json` (di-ignore Git).
 
-## Layout
+### Coba contoh React
 
-| Path                                                                | Purpose                                                                                               |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `pkg/ktp`                                                           | Public Go result contract (fields, statuses, warnings).                                               |
-| `internal/{image,detection,recognition,parser,validation,pipeline}` | Go logic packages; all implemented in Phases 2–4 (detection/recognition joined in the Phase 4 spike). |
-| `cmd/wasm`                                                          | Browser adapter, build tag `js && wasm`; the only `syscall/js` user.                                  |
-| `cmd/native`                                                        | Optional native build entry stub.                                                                     |
-| `cmd/synthgen`                                                      | Deterministic synthetic KTP-layout fixture generator (fictitious `SINTETIS` values only).             |
-| `packages/js`                                                       | `@internal/ktp-ocr` TypeScript SDK (worker + ORT Web runner).                                         |
-| `models/`                                                           | `manifest.json` only; binaries never in Git (spike models live gitignored in `models/`).              |
-| `scripts/`                                                          | Supply-chain and docs checks.                                                                         |
-| `docs/`                                                             | Architecture, security, privacy, pipeline, model and dev guides; ADRs.                                |
+```sh
+make build
+make example-react              # http://127.0.0.1:5180/
+```
 
-More: `CONTRIBUTING.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md`.
+Tab **Review** menampilkan hasil per field untuk ditinjau dan dikoreksi. Tab
+**Compare** membandingkan keluaran dengan [`ktp-kit`](https://www.npmjs.com/package/ktp-kit),
+yang hanya menjadi devDependency contoh dan tidak pernah disalin kodenya.
+
+## 🗂️ Struktur repositori
+
+| Path                                                                       | Fungsi                                                                                              |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `pkg/ktp`                                                                  | Kontrak hasil publik Go (field, status, peringatan).                                                |
+| `internal/{image,detection,recognition,layout,parser,validation,pipeline}` | Paket logika Go: pra-proses, deteksi, pengenalan, rekonstruksi baris, parser, validasi, orkestrasi. |
+| `cmd/wasm`                                                                 | Adaptor browser, build tag `js && wasm`. Satu-satunya pengguna `syscall/js`.                        |
+| `cmd/native`                                                               | Stub entri build native (opsional).                                                                 |
+| `cmd/synthgen`                                                             | Generator fixture tata letak KTP sintetis dan deterministik (nilai fiktif `SINTETIS`).              |
+| `packages/js`                                                              | SDK TypeScript `@internal/ktp-ocr` (worker + runner ORT Web).                                       |
+| `examples/react`                                                           | Aplikasi contoh React + Vite dengan tab Review dan Compare.                                         |
+| `models/`                                                                  | Hanya `manifest.json`. Berkas biner tidak pernah masuk Git.                                         |
+| `scripts/`                                                                 | Pemeriksaan rantai pasok dan dokumen.                                                               |
+| `docs/`                                                                    | Arsitektur, keamanan, privasi, pipeline, model, panduan dev, dan ADR.                               |
+
+## 📚 Dokumentasi
+
+[`ARCHITECTURE`](docs/ARCHITECTURE.md) · [`OCR-PIPELINE`](docs/OCR-PIPELINE.md) ·
+[`MODEL-MANAGEMENT`](docs/MODEL-MANAGEMENT.md) · [`DEVELOPMENT`](docs/DEVELOPMENT.md) ·
+[`CONTRIBUTING`](CONTRIBUTING.md) · [`LICENSES`](docs/LICENSES.md)
+
+## 📝 Lisensi
+
+Saat ini **proprietary, untuk penggunaan internal**. Lisensi final belum
+ditentukan, lihat [`docs/OPEN-DECISIONS.md`](docs/OPEN-DECISIONS.md).
+Lisensi bobot model terpisah dan belum disetujui.
