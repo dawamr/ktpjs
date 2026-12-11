@@ -257,11 +257,18 @@ func splitLine(l Line, valueX int) (labelText, valueText string) {
 		return strings.TrimSpace(text[:i]), strings.TrimSpace(text[i+1:])
 	}
 	cut := proportionalCut(text, b, valueX)
+	// A line that starts at (or under a pixel left of) the value column is a
+	// value line: rounding the proportional cut to zero means no character of
+	// it belongs to the label column, so a space near the start must not
+	// steal a leading word ("SEUMUR HIDUP" must not become label "SEUMUR").
+	if cut <= 0 {
+		return "", text
+	}
 	if i := nearestSpace(text, cut); i >= 0 {
 		return strings.TrimSpace(text[:i]), strings.TrimSpace(text[i+1:])
 	}
-	if cut <= 0 {
-		return "", text
+	if cut >= len(text) {
+		return text, ""
 	}
 	return text[:cut], text[cut:]
 }

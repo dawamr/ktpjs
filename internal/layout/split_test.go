@@ -46,6 +46,16 @@ func TestSplitRowColonLessProportional(t *testing.T) {
 	}
 }
 
+func TestSplitRowValueBoxJustLeftOfValueColumn(t *testing.T) {
+	// A value box may start a pixel or two left of the column edge after
+	// rounding. Its whole text is the value; the space inside it must not be
+	// mistaken for a label/value boundary.
+	label, value, _ := splitOne(t, ln("SEUMUR HIDUP", 134, 10, 241, 30), 135)
+	if label != "" || value != "SEUMUR HIDUP" {
+		t.Errorf("label=%q value=%q", label, value)
+	}
+}
+
 func TestSplitRowLabelOnly(t *testing.T) {
 	label, value, conf := splitOne(t, ln("Nama", 35, 10, 120, 30), 150)
 	if label != "Nama" || value != "" {

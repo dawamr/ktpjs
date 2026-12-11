@@ -250,23 +250,84 @@ const norm = (s) =>
     .replace(/[^0-9A-Z]+/g, ' ')
     .trim();
 
+// Structural NIK check shared by BOTH sides: applied identically to our digits
+// and ktp-kit's digits so the comparison is fair. Rule: exactly 16 digits; a
+// plausible encoded birth date (day 01-31 for male or 41-71 for female, month
+// 01-12, last four digits not 0000); province prefix 11-96. This is the
+// structural subset both engines' own validators agree on; it is not the
+// region-dataset check (that is ours alone and would be unfair to ktp-kit).
+function nikStructurallyValid(digits) {
+  if (!/^\d{16}$/.test(digits)) return false;
+  const day = Number(digits.slice(6, 8));
+  const female = day >= 41 && day <= 71;
+  const dayNum = female ? day - 40 : day;
+  const month = Number(digits.slice(8, 10));
+  return (
+    dayNum >= 1 &&
+    dayNum <= 31 &&
+    month >= 1 &&
+    month <= 12 &&
+    Number(digits.slice(0, 2)) >= 11 &&
+    Number(digits.slice(0, 2)) <= 96 &&
+    digits.slice(12) !== '0000'
+  );
+}
+const digitsOnly = (s) => (s ?? '').replace(/\D+/g, '');
 function compare(ours, ktpkit) {
   // ours: contract result; ktpkit: reader result or null (no KTP found).
   const f = {};
   let oursOk = 0;
   let ktpkitOk = 0;
+  let differCount = 0;
   for (const [oursName, kitName] of SHARED_FIELDS) {
     const oursFr = ours?.fields?.[oursName];
     const oursVal = oursFr?.status === 'ok' ? (oursFr.value ?? '') : null;
     const kitVal = ktpkit ? (ktpkit[kitName] ?? null) : null;
     if (oursVal !== null) oursOk++;
     if (kitVal !== null && kitVal !== '') ktpkitOk++;
+    if (oursName === 'nik') continue; // NIK agreement is digit-level; handled below.
     if (oursVal === null && (kitVal === null || kitVal === '')) f[oursName] = 'missing';
     else if (oursVal === null) f[oursName] = 'theirs-only';
     else if (kitVal === null || kitVal === '') f[oursName] = 'ours-only';
-    else f[oursName] = norm(oursVal) === norm(kitVal) ? 'match' : 'differ';
+    else {
+      const same = norm(oursVal) === norm(kitVal);
+      f[oursName] = same ? 'match' : 'differ';
+      if (!same) differCount++;
+    }
   }
-  return { oursOk, ktpkitOk, fields: f };
+  // NIK validity, judged with the same structural rule on both sides. Our
+  // status 'invalid' still carries digits, so validity is computed from the
+  // digits, never from the status (status is our stricter policy and is
+  // reported through the ok counts, not silently equated with validity).
+  // Our 'invalid' status still carries the digits it read; 'unreadable' has
+  // no value (raw only), so a non-nil value alone marks a reading there.
+  const oursNikDigits = digitsOnly(ours?.fields?.nik?.value);
+  const kitNikDigits = digitsOnly(ktpkit?.fields?.nik ?? ktpkit?.nik);
+  // Field agreement for NIK is about the digits both engines read, not about
+  // whether those digits pass either engine's validity policy: an identical
+  // structurally invalid reading is agreement on the reading.
+  if (oursNikDigits === '' && kitNikDigits === '') f.nik = 'missing';
+  else if (oursNikDigits === '') f.nik = 'theirs-only';
+  else if (kitNikDigits === '') f.nik = 'ours-only';
+  else {
+    const same = oursNikDigits === kitNikDigits;
+    f.nik = same ? 'match' : 'differ';
+    if (!same) differCount++;
+  }
+  const oursNikOk = nikStructurallyValid(oursNikDigits);
+  const kitNikOk = nikStructurallyValid(kitNikDigits);
+  // Whether both engines read the same NIK digits (boolean; null when either
+  // side has no NIK digits at all). Category-level only: the digits never
+  // reach the report.
+  const nikDigitsSame =
+    oursNikDigits !== '' && kitNikDigits !== '' ? oursNikDigits === kitNikDigits : null;
+  return {
+    oursOk,
+    ktpkitOk,
+    differ: differCount,
+    nik: { oursNikOk, kitNikOk, nikDigitsSame },
+    fields: f,
+  };
 }
 
 // --- main --------------------------------------------------------------------
@@ -281,7 +342,7 @@ async function main() {
   log(`parity-local: engines ready in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 
   const report = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     generatedAt: new Date().toISOString(),
     samples: [],
     gate: { enabled: GATE, passed: true },
@@ -294,19 +355,21 @@ async function main() {
     const oursMs = Date.now() - t;
     const kitRes = await ktpkit.recognize(buf);
     const kitMs = Date.now() - t - oursMs;
-    const { oursOk, ktpkitOk, fields } = compare(oursRes, kitRes);
+    const { oursOk, ktpkitOk, differ, nik, fields } = compare(oursRes, kitRes);
     const holdout = i >= holdoutFrom;
     if (GATE && oursOk < ktpkitOk) gateFailed = true;
     report.samples.push({
       sample: i,
       holdout,
-      ours: { ok: oursOk },
-      ktpkit: { ok: ktpkitOk },
+      ours: { ok: oursOk, nikOk: nik.oursNikOk ? 1 : 0 },
+      ktpkit: { ok: ktpkitOk, nikOk: nik.kitNikOk ? 1 : 0 },
+      nikDigitsSame: nik.nikDigitsSame,
+      differ,
       fields,
     });
     const cats = SHARED_FIELDS.map(([n]) => `${n}=${fields[n]}`).join(' ');
     log(
-      `sample ${i}${holdout ? ' [holdout]' : ''}: ours ok=${oursOk} ktp-kit ok=${ktpkitOk} (${oursMs}ms/${kitMs}ms)`,
+      `sample ${i}${holdout ? ' [holdout]' : ''}: ours ok=${oursOk} ktp-kit ok=${ktpkitOk} nikOk ${nik.oursNikOk ? 1 : 0}/${nik.kitNikOk ? 1 : 0} nikDigitsSame=${nik.nikDigitsSame} differ=${differ} (${oursMs}ms/${kitMs}ms)`,
     );
     log(`  fields: ${cats}`);
   }

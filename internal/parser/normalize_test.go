@@ -193,6 +193,7 @@ func TestNormalizeFieldVocabularyAliases(t *testing.T) {
 		{ktp.FieldJenisKelamin, "LAKI-LAKI", "LAKI-LAKI"},
 		{ktp.FieldJenisKelamin, "laki-laki", "LAKI-LAKI"},
 		{ktp.FieldJenisKelamin, "laki laki", "LAKI-LAKI"},
+		{ktp.FieldJenisKelamin, "LAKILAKI", "LAKI-LAKI"}, // space dropped by OCR
 		{ktp.FieldJenisKelamin, "  Perempuan  ", "PEREMPUAN"},
 		{ktp.FieldJenisKelamin, "PEREMPUAN", "PEREMPUAN"},
 		{ktp.FieldJenisKelamin, "laki2", "laki2"}, // OCR-confusion form: never converted
@@ -209,9 +210,13 @@ func TestNormalizeFieldVocabularyAliases(t *testing.T) {
 		{ktp.FieldStatusPerkawinan, "BELUM KAWIN", "BELUM KAWIN"},
 		{ktp.FieldStatusPerkawinan, "belum kawin", "BELUM KAWIN"},
 		{ktp.FieldStatusPerkawinan, "Kawin", "KAWIN"},
+		{ktp.FieldStatusPerkawinan, "BELUMKAWIN", "BELUM KAWIN"}, // space dropped by OCR
+		{ktp.FieldStatusPerkawinan, "ceraihidup", "CERAI HIDUP"},
+		{ktp.FieldStatusPerkawinan, "ceraimati", "CERAI MATI"},
 		{ktp.FieldStatusPerkawinan, "CERAI HIDUP", "CERAI HIDUP"},
 		{ktp.FieldStatusPerkawinan, "cerai mati", "CERAI MATI"},
 		{ktp.FieldStatusPerkawinan, "belum menikah", "belum menikah"}, // not a KTP alias
+		{ktp.FieldBerlakuHingga, "SEUMURHIDUP", "SEUMUR HIDUP"},       // space dropped by OCR
 		{ktp.FieldKewarganegaraan, "wni", "WNI"},
 		{ktp.FieldKewarganegaraan, "WNA", "WNA"},
 		{ktp.FieldKewarganegaraan, "Indonesia", "Indonesia"}, // not an alias: unchanged

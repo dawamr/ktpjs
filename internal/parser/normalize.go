@@ -48,6 +48,9 @@ var vocabularyAliases = map[ktp.FieldName]map[string]string{
 	ktp.FieldJenisKelamin: {
 		"laki-laki": "LAKI-LAKI",
 		"laki laki": "LAKI-LAKI",
+		// OCR often drops the space between the two words. The joined form is
+		// still the exact vocabulary spelling of that gender, not a guess.
+		"lakilaki":  "LAKI-LAKI",
 		"perempuan": "PEREMPUAN",
 	},
 	ktp.FieldAgama: {
@@ -64,6 +67,10 @@ var vocabularyAliases = map[ktp.FieldName]map[string]string{
 		"kawin":       "KAWIN",
 		"cerai hidup": "CERAI HIDUP",
 		"cerai mati":  "CERAI MATI",
+		// Space-dropped spellings of the same exact vocabulary words.
+		"belumkawin": "BELUM KAWIN",
+		"ceraihidup": "CERAI HIDUP",
+		"ceraimati":  "CERAI MATI",
 	},
 	ktp.FieldKewarganegaraan: {
 		"wni": "WNI",
@@ -71,6 +78,8 @@ var vocabularyAliases = map[ktp.FieldName]map[string]string{
 	},
 	ktp.FieldBerlakuHingga: {
 		"seumur hidup": "SEUMUR HIDUP",
+		// Space-dropped spelling of the same exact vocabulary phrase.
+		"seumurhidup": "SEUMUR HIDUP",
 	},
 }
 

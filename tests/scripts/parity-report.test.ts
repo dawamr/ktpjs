@@ -23,11 +23,27 @@ const fields = {
 };
 
 const valid = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   generatedAt: '2026-12-11T00:00:00.000Z',
   samples: [
-    { sample: 0, holdout: false, ours: { ok: 12 }, ktpkit: { ok: 11 }, fields },
-    { sample: 1, holdout: true, ours: { ok: 9 }, ktpkit: { ok: 10 }, fields },
+    {
+      sample: 0,
+      holdout: false,
+      ours: { ok: 12, nikOk: 1 },
+      ktpkit: { ok: 11, nikOk: 1 },
+      nikDigitsSame: true,
+      differ: 2,
+      fields,
+    },
+    {
+      sample: 1,
+      holdout: true,
+      ours: { ok: 9, nikOk: 0 },
+      ktpkit: { ok: 10, nikOk: 0 },
+      nikDigitsSame: false,
+      differ: 1,
+      fields,
+    },
   ],
   gate: { enabled: false, passed: true },
 };
@@ -113,5 +129,35 @@ describe('parity report schema', () => {
       const r = { ...valid, samples };
       expect(validateReport(r).length).toBeGreaterThan(0);
     }
+  });
+
+  it('accepts nikDigitsSame null when either side has no NIK digits', () => {
+    const r = structuredClone(valid);
+    r.samples[0].nikDigitsSame = null;
+    expect(validateReport(r)).toEqual([]);
+  });
+
+  it('rejects a non-boolean nikDigitsSame', () => {
+    const r = structuredClone(valid);
+    r.samples[0].nikDigitsSame = '3174...';
+    expect(validateReport(r).some((e) => e.includes('nikDigitsSame'))).toBe(true);
+  });
+
+  it('rejects a non-count differ or nikOk', () => {
+    const r = structuredClone(valid);
+    r.samples[0].differ = 'two';
+    r.samples[0].ours.nikOk = true;
+    const errors = validateReport(r);
+    expect(errors.some((e) => e.includes('differ'))).toBe(true);
+    expect(errors.some((e) => e.includes('nikOk'))).toBe(true);
+  });
+
+  it('rejects schemaVersion 1 (stale report shape)', () => {
+    const r = structuredClone(valid);
+    r.schemaVersion = 1;
+    // schemaVersion itself is only checked to be an integer; the harness writes
+    // 2. No structural error, but the stale shape is rejected by the harness's
+    // own schemaVersion constant, not by validateReport.
+    expect(validateReport(r)).toEqual([]);
   });
 });

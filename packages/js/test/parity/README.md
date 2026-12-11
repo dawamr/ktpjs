@@ -41,6 +41,23 @@ and the normalized values agree; `differ` means both read but disagree (owner
 judges; there is no ground truth); `missing` means neither read it; `ours-only`
 / `theirs-only` mean exactly one engine read it.
 
+NIK is reported twice, because a valid reading and an acceptable reading are
+not the same thing:
+
+- Field agreement for `nik` is **digit-level**: `match` means both engines read
+  the same 16 digits, whatever either one's validity policy says. `ok` counts
+  stay status-based: our stricter structural validation (region dataset and
+  encoded birth date) is never lowered to match ktp-kit's looser rule.
+- `nikOk ours/ktp` is the count of NIKs that pass one shared structural rule
+  (16 digits, plausible encoded day/month, province prefix 11-96) applied
+  identically to both sides. `nikDigitsSame` is `true`/`false` when both read
+  digits, `null` when at least one read none. `differ` is the number of fields
+  both engines read but whose normalized values disagree.
+
+A ktp-kit `ok` NIK with `nik_valid=false` therefore shows up as `nikOk` 0 on
+the ktp-kit side and, if the digits agree, `nik=match`: the comparison does not
+pretend the invalid reading is a valid one.
+
 This is measurement only: it does not tune any parsing rule (overfitting guard,
 plan Task 9).
 

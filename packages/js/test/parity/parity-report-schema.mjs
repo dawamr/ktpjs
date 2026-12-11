@@ -6,8 +6,8 @@ const CATEGORIES = ['match', 'differ', 'missing', 'ours-only', 'theirs-only'];
 
 // Top-level and per-sample keys allowed. Anything else is a leak risk.
 const TOP_KEYS = ['schemaVersion', 'generatedAt', 'samples', 'gate'];
-const SAMPLE_KEYS = ['sample', 'holdout', 'ours', 'ktpkit', 'fields'];
-const COUNT_KEYS = ['ok'];
+const SAMPLE_KEYS = ['sample', 'holdout', 'ours', 'ktpkit', 'fields', 'nikDigitsSame', 'differ'];
+const COUNT_KEYS = ['ok', 'nikOk'];
 const GATE_KEYS = ['enabled', 'passed'];
 
 // A key with any of these names is rejected wherever it appears: they are the
@@ -108,6 +108,15 @@ export function validateReport(report) {
           if (!COUNT_KEYS.includes(k)) errors.push(`${at}.${side}.${k}: unexpected key`);
         }
         if (!Number.isInteger(c.ok) || c.ok < 0) errors.push(`${at}.${side}.ok: must be a count`);
+        if (!Number.isInteger(c.nikOk) || c.nikOk < 0) {
+          errors.push(`${at}.${side}.nikOk: must be a count`);
+        }
+      }
+      if (s.nikDigitsSame !== null && typeof s.nikDigitsSame !== 'boolean') {
+        errors.push(`${at}.nikDigitsSame: must be a boolean or null`);
+      }
+      if (!Number.isInteger(s.differ) || s.differ < 0) {
+        errors.push(`${at}.differ: must be a count`);
       }
       if (s.fields === null || typeof s.fields !== 'object' || Array.isArray(s.fields)) {
         errors.push(`${at}.fields: must be an object`);
