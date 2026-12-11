@@ -91,10 +91,53 @@ func TestSplitRowNilBoxIsValue(t *testing.T) {
 	}
 }
 
-func TestValueColumnFallback(t *testing.T) {
+func TestValueColumnPairEvidence(t *testing.T) {
+	// Every field row is a label box followed by a value box. The value
+	// column is the median of the value boxes' left edges, independent of
+	// the card width.
 	rows, _ := GroupRows([]Line{
+		ln("Nama", 35, 10, 120, 30),
 		ln("BUDI", 189, 10, 260, 30),
-		ln("SANTOSO", 300, 10, 400, 30),
+		ln("Alamat", 35, 40, 110, 60),
+		ln("JL. MAWAR", 188, 40, 300, 60),
+	})
+	if got := ValueColumn(rows); got != 188 {
+		t.Errorf("ValueColumn = %d, want 188", got)
+	}
+}
+
+func TestValueColumnPairWideLabelColumn(t *testing.T) {
+	// A card whose label column is wide (long labels) still yields the
+	// value column from the label/value pair geometry: the band heuristic
+	// would have missed this column, the pair median does not.
+	rows, _ := GroupRows([]Line{
+		ln("Kewarganegaraan", 22, 100, 121, 114),
+		ln("Indonesia", 181, 100, 237, 114),
+		ln("Kecamatan", 22, 70, 114, 84),
+		ln("Duren Sawit", 181, 70, 249, 84),
+	})
+	if got := ValueColumn(rows); got != 181 {
+		t.Errorf("ValueColumn = %d, want 181", got)
+	}
+}
+
+func TestValueColumnPairSkipsNIKRow(t *testing.T) {
+	// The NIK row's pair is not evidence (it sits above every other value),
+	// so a lone NIK row leaves only the fallback.
+	rows, _ := GroupRows([]Line{
+		ln("NIK", 34, 70, 91, 102),
+		ln("3201...", 180, 71, 460, 100),
+	})
+	// card width = 460 -> 0.237 * 460 = 109.0 -> 109
+	if got := ValueColumn(rows); got != 109 {
+		t.Errorf("ValueColumn = %d, want 109", got)
+	}
+}
+
+func TestValueColumnFallback(t *testing.T) {
+	// A single box per row gives no pair evidence; the fallback applies.
+	rows, _ := GroupRows([]Line{
+		ln("Status Perkawinan: KAWIN", 3, 10, 400, 40),
 	})
 	// card width = 400 -> 0.237 * 400 = 94.8 -> 95
 	if got := ValueColumn(rows); got != 95 {
@@ -102,34 +145,144 @@ func TestValueColumnFallback(t *testing.T) {
 	}
 }
 
-func TestValueColumnFromColonEvidence(t *testing.T) {
-	// "Nama: BUDI" in 35..300 (width 265): value starts after 6 of 10 chars
-	// -> 35 + round(0.6 * 265) = 194.
+func TestValueColumnBandEvidence(t *testing.T) {
+	// With no pair evidence the band median is used: card width = 500 ->
+	// band [85, 165]; boxes below the NIK row's bottom (70) with left edges
+	// in the band: 100 and 120 -> median (lower middle) 100.
 	rows, _ := GroupRows([]Line{
-		ln("Nama: BUDI", 35, 10, 300, 30),
-		ln("BUDI", 189, 40, 260, 60),
+		ln("NIK", 3, 10, 75, 40),
+		ln("Kewarganegaraan: WNI", 3, 40, 500, 70),
+		ln("BUDI", 100, 80, 240, 110),
+		ln("SANTOSO", 120, 120, 300, 150),
 	})
-	if got := ValueColumn(rows); got != 194 {
-		t.Errorf("ValueColumn = %d, want 194", got)
+	if got := ValueColumn(rows); got != 100 {
+		t.Errorf("ValueColumn = %d, want 100", got)
 	}
 }
 
-func TestValueColumnMedianOfEvidence(t *testing.T) {
-	// Evidence xs 194 and 100 (box 0..300, "N: v" value starts after 3 of 4
-	// chars -> 0 + round(0.75 * 300) = 225; use "N: v" -> 225). Median of
-	// [194, 225] is lower middle = 194; add 300 for a clear median.
+func TestValueColumnBandSkipsAboveNIK(t *testing.T) {
+	// A box in the band but above the NIK row (header text) is not
+	// evidence: only the value below the NIK row counts.
 	rows, _ := GroupRows([]Line{
-		ln("Nama: BUDI", 35, 0, 300, 20), // evidence 194
-		ln("Umur: 30", 100, 30, 300, 50), // value starts after 6 of 8 -> 100 + 0.75*200 = 250
-		ln("x", 200, 60, 300, 80),
+		ln("PROVINSI X", 100, 0, 500, 30),
+		ln("NIK", 3, 40, 75, 70),
+		ln("BELUM MENIKAH", 120, 100, 240, 130),
 	})
-	if got := ValueColumn(rows); got != 194 {
-		t.Errorf("ValueColumn = %d, want 194", got)
+	if got := ValueColumn(rows); got != 120 {
+		t.Errorf("ValueColumn = %d, want 120", got)
+	}
+}
+
+func TestValueColumnBandOutsideIsNoEvidence(t *testing.T) {
+	// Left edges outside the band (a wide label-side box at x=3 and a
+	// side-column box at x=400, on separate rows) contribute nothing; the
+	// fallback applies.
+	rows, _ := GroupRows([]Line{
+		ln("Status Perkawinan: X", 3, 10, 300, 40),
+		ln("18-09-2016", 400, 60, 500, 90),
+	})
+	// card width = 500 -> band [85, 165]: empty -> 0.237*500 = 118.5 -> 119
+	if got := ValueColumn(rows); got != 119 {
+		t.Errorf("ValueColumn = %d, want 119", got)
 	}
 }
 
 func TestValueColumnEmpty(t *testing.T) {
 	if got := ValueColumn(nil); got != 0 {
 		t.Errorf("ValueColumn = %d, want 0", got)
+	}
+}
+
+func TestCardWidthLines(t *testing.T) {
+	lines := []Line{
+		ln("A", 3, 0, 75, 30),
+		ln("B", 210, 0, 460, 30),
+		ln("C", 0, 0, 30, 30),
+	}
+	if got := CardWidthLines(lines); got != 460 {
+		t.Errorf("CardWidthLines = %d, want 460", got)
+	}
+	if got := CardWidthLines(nil); got != 0 {
+		t.Errorf("CardWidthLines(nil) = %d, want 0", got)
+	}
+}
+
+func TestSplitRowValueLeadingColonTrimmed(t *testing.T) {
+	rows, _ := GroupRows([]Line{
+		ln("Jenis Kelamin", 5, 200, 147, 226),
+		ln(":PEREMPUAN", 204, 199, 313, 222),
+	})
+	label, value, _ := SplitRow(rows[0], 190)
+	if label != "Jenis Kelamin" || value != "PEREMPUAN" {
+		t.Errorf("label=%q value=%q", label, value)
+	}
+}
+
+func TestValueColumnForCardPairIgnoresWidth(t *testing.T) {
+	// Pair evidence does not depend on the card-width proxy, so a width as
+	// far off as the detected right edge of a cropped card cannot move the
+	// estimate.
+	rows, _ := GroupRows([]Line{
+		ln("Nama", 34, 115, 88, 137),
+		ln("BUDI SANTOSO", 188, 114, 315, 135),
+	})
+	if got := ValueColumnForCard(rows, 346); got != 188 {
+		t.Errorf("ValueColumnForCard(346) = %d, want 188", got)
+	}
+	if got := ValueColumnForCard(rows, 640); got != 188 {
+		t.Errorf("ValueColumnForCard(640) = %d, want 188", got)
+	}
+}
+
+func TestValueColumnForCardBandUsesWidth(t *testing.T) {
+	// The band path is a fraction of the card, so the explicit width is the
+	// one that decides where the band lies.
+	rows, _ := GroupRows([]Line{
+		ln("Status Perkawinan: X", 3, 10, 300, 40),
+	})
+	// width 640 -> band [109, 211]: no evidence -> 0.237*640 = 151.7 -> 152
+	if got := ValueColumnForCard(rows, 640); got != 152 {
+		t.Errorf("ValueColumnForCard(640) = %d, want 152", got)
+	}
+}
+
+func TestCardWidthRows(t *testing.T) {
+	rows, _ := GroupRows([]Line{
+		ln("A", 3, 0, 75, 30),
+		ln("B", 210, 0, 460, 30),
+	})
+	if got := CardWidthRows(rows); got != 460 {
+		t.Errorf("CardWidthRows = %d, want 460", got)
+	}
+	if got := CardWidthRows(nil); got != 0 {
+		t.Errorf("CardWidthRows(nil) = %d, want 0", got)
+	}
+}
+
+func TestSplitRowDropsForeignColumn(t *testing.T) {
+	// The value column ends after ":LAKILAKI"; the Gol. Darah label sits a
+	// wide gap to the right and belongs to another card column, so it is
+	// not part of the name field's value.
+	rows, _ := GroupRows([]Line{
+		ln("Jenis Kelamin", 35, 158, 150, 179),
+		ln(":LAKILAKI", 189, 158, 283, 177),
+		ln("Gol.Darah", 358, 158, 448, 177),
+	})
+	label, value, _ := SplitRow(rows[0], 189)
+	if label != "Jenis Kelamin" || value != "LAKILAKI" {
+		t.Errorf("label=%q value=%q", label, value)
+	}
+}
+
+func TestSplitRowKeepsNearValueBoxes(t *testing.T) {
+	// Boxes of the same value column with a normal word gap still join.
+	rows, _ := GroupRows([]Line{
+		ln("Alamat", 35, 10, 110, 30),
+		ln("JL. MAWAR", 189, 10, 280, 30),
+		ln("NO. 5", 288, 10, 350, 30),
+	})
+	label, value, _ := SplitRow(rows[0], 189)
+	if label != "Alamat" || value != "JL. MAWAR NO. 5" {
+		t.Errorf("label=%q value=%q", label, value)
 	}
 }

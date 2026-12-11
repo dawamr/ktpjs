@@ -7,6 +7,8 @@ package parser
 
 import (
 	"math"
+	"regexp"
+	"sort"
 	"strings"
 
 	"ktp-ocr/pkg/ktp"
@@ -37,22 +39,23 @@ type Box struct {
 // and is ignored. Matching is case- and whitespace-insensitive on the label
 // side.
 var fieldLabel = map[string]ktp.FieldName{
-	"nik":               ktp.FieldNIK,
-	"nama":              ktp.FieldNama,
-	"tempat lahir":      ktp.FieldTempatLahir,
-	"tempat/tgl lahir":  ktp.FieldTempatLahir,
-	"tgl lahir":         ktp.FieldTanggalLahir,
-	"jenis kelamin":     ktp.FieldJenisKelamin,
-	"alamat":            ktp.FieldAlamat,
-	"rt/rw":             ktp.FieldRtRw,
-	"kel/desa":          ktp.FieldKelurahan,
-	"kelurahan":         ktp.FieldKelurahan,
-	"kecamatan":         ktp.FieldKecamatan,
-	"agama":             ktp.FieldAgama,
-	"status perkawinan": ktp.FieldStatusPerkawinan,
-	"pekerjaan":         ktp.FieldPekerjaan,
-	"kewarganegaraan":   ktp.FieldKewarganegaraan,
-	"berlaku hingga":    ktp.FieldBerlakuHingga,
+	"nik":                  ktp.FieldNIK,
+	"nama":                 ktp.FieldNama,
+	"tempat lahir":         ktp.FieldTempatLahir,
+	"tempat/tgl lahir":     ktp.FieldTempatLahir,
+	"tempat/tanggal lahir": ktp.FieldTempatLahir,
+	"tgl lahir":            ktp.FieldTanggalLahir,
+	"jenis kelamin":        ktp.FieldJenisKelamin,
+	"alamat":               ktp.FieldAlamat,
+	"rt/rw":                ktp.FieldRtRw,
+	"kel/desa":             ktp.FieldKelurahan,
+	"kelurahan":            ktp.FieldKelurahan,
+	"kecamatan":            ktp.FieldKecamatan,
+	"agama":                ktp.FieldAgama,
+	"status perkawinan":    ktp.FieldStatusPerkawinan,
+	"pekerjaan":            ktp.FieldPekerjaan,
+	"kewarganegaraan":      ktp.FieldKewarganegaraan,
+	"berlaku hingga":       ktp.FieldBerlakuHingga,
 }
 
 // labelValueSep separates label and value on one line. Only the first
@@ -182,6 +185,74 @@ type Row struct {
 	Confidence *float64
 }
 
+// maxLabelEdits is the OCR-variant fallback budget for label lookup: a
+// recognized label whose normalized text differs from a known label by at
+// most this many single-character edits (insertion, deletion, substitution)
+// still maps to that field. One edit covers the common OCR slips on labels
+// (a dropped separator, one misread letter); two or more edits are treated
+// as unknown text. Bounded, vocabulary-constrained, and never applied to
+// values.
+const maxLabelEdits = 1
+
+// lookupLabel maps a normalized label to its field: exact match first, then
+// the closest known label within maxLabelEdits edits. Ties keep the first
+// key in sorted order for determinism. It returns the matched vocabulary
+// key (which may differ from the input on the fuzzy path) so callers can
+// apply key-specific semantics. Returns ok=false for unknown text.
+func lookupLabel(label string) (name ktp.FieldName, key string, ok bool) {
+	if name, ok := fieldLabel[label]; ok {
+		return name, label, true
+	}
+	keys := make([]string, 0, len(fieldLabel))
+	for k := range fieldLabel {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	bestKey, bestDist := "", maxLabelEdits+1
+	for _, k := range keys {
+		d := editDistance(label, k)
+		if d < bestDist {
+			bestKey, bestDist = k, d
+		}
+	}
+	if bestDist <= maxLabelEdits {
+		return fieldLabel[bestKey], bestKey, true
+	}
+	return "", "", false
+}
+
+// editDistance is the Levenshtein distance between two ASCII strings.
+func editDistance(a, b string) int {
+	prev := make([]int, len(b)+1)
+	curr := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		curr[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			curr[j] = min3(curr[j-1]+1, prev[j]+1, prev[j-1]+cost)
+		}
+		prev, curr = curr, prev
+	}
+	return prev[len(b)]
+}
+
+func min3(a, b, c int) int {
+	m := a
+	if b < m {
+		m = b
+	}
+	if c < m {
+		m = c
+	}
+	return m
+}
+
 // ParseRows extracts KTP fields from structured rows whose label and value
 // have already been separated by the layout stage. Semantics mirror
 // ParseLines: unknown or empty labels are ignored; a recognized label with
@@ -207,15 +278,30 @@ func ParseRows(rows []Row) ktp.Result {
 		label := strings.ToLower(strings.TrimSpace(row.Label))
 		label = horizontalWhitespace.ReplaceAllString(label, " ")
 		label = strings.TrimRight(label, ": ")
-		name, ok := fieldLabel[label]
+		name, matchedKey, ok := lookupLabel(label)
+		if !ok {
+			name, matchedKey, ok = lookupLabelPrefix(label)
+		}
+		if !ok {
+			// The label column can carry noise next to the real label
+			// (a misread fragment of the neighboring text). Try each
+			// whitespace-separated part: the column holds at most one
+			// known label, so the first matching part is the field.
+			for _, part := range strings.Fields(label) {
+				if n, k, pok := lookupLabel(part); pok {
+					name, matchedKey, ok = n, k, true
+					break
+				}
+			}
+		}
 		if !ok {
 			continue
 		}
-
-		place, date := row.Value, ""
+		value := stripSideLabels(row.Value)
+		place, date := value, ""
 		hasDate := false
-		if name == ktp.FieldTempatLahir && label == "tempat/tgl lahir" {
-			place, date, hasDate = splitTempatTgl(row.Value)
+		if name == ktp.FieldTempatLahir && isCombinedTempatKey(matchedKey) {
+			place, date, hasDate = splitTempatTgl(value)
 		}
 
 		applyCandidate(fields, seen, conflict, name, place, row.Confidence)
@@ -287,10 +373,62 @@ func splitLabelValue(text string) (label, value string, ok bool) {
 // Without a comma the whole value is the place and the date is empty. Both
 // parts are returned verbatim, leading whitespace included; trimming happens
 // only on the normalized Value side.
+// dateToken matches a full KTP date (DD-MM-YYYY) inside a value.
+var dateToken = regexp.MustCompile(`\d{2}-\d{2}-\d{4}`)
+
+// splitTempatTgl separates the combined birth place/date value into the two
+// contract fields. The card uses either a comma or a slash after the place;
+// the date itself is always DD-MM-YYYY, so a date token is a safe split
+// point when no comma is present. Without a date the whole value is the
+// place.
 func splitTempatTgl(value string) (place, date string, hasDate bool) {
-	idx := strings.Index(value, ",")
-	if idx < 0 {
-		return value, "", false
+	if idx := strings.Index(value, ","); idx >= 0 {
+		return value[:idx], value[idx+1:], true
 	}
-	return value[:idx], value[idx+1:], true
+	if loc := dateToken.FindStringIndex(value); loc != nil {
+		place := strings.TrimRight(strings.TrimSpace(value[:loc[0]]), "/ ")
+		return place, value[loc[0]:loc[1]], true
+	}
+	return value, "", false
+}
+
+// isCombinedTempatKey reports whether a matched label vocabulary key is a
+// combined birth place and date label. Both printed spellings on KTPs (the
+// abbreviated "tgl" and the full "tanggal") are combined labels.
+func isCombinedTempatKey(key string) bool {
+	return key == "tempat/tgl lahir" || key == "tempat/tanggal lahir"
+}
+
+// labelPrefixWords caps how many leading label words the prefix lookup
+// joins: the label column can carry a stray next-word fragment (e.g. the
+// first word of the value) after the label, but not more than a few words.
+const labelPrefixWords = 4
+
+// lookupLabelPrefix maps a label to its field when the label text starts
+// with a known vocabulary phrase: the label column can carry the first word
+// of the value (or other stray text) after the label, and the field is then
+// still the leading phrase. The longest leading phrase wins; phrases match
+// exactly after normalization. Returns ok=false when no leading phrase is a
+// known label.
+func lookupLabelPrefix(label string) (ktp.FieldName, string, bool) {
+	words := strings.Fields(label)
+	for k := len(words); k >= 1 && k <= labelPrefixWords; k-- {
+		phrase := strings.Join(words[:k], " ")
+		if name, ok := fieldLabel[phrase]; ok {
+			return name, phrase, true
+		}
+	}
+	return "", "", false
+}
+
+// sideLabelPattern matches printed labels of card columns that are not
+// contract fields (Gol. Darah) with their optional trailing separator.
+// When the row merge pulls such a box into a neighboring row's value, the
+// printed label text is stripped: it is fixed card text, not value content.
+var sideLabelPattern = regexp.MustCompile(`(?i)\s*gol[. ]+darah\s*:?\s*$`)
+
+// stripSideLabels removes a trailing non-contract label (Gol. Darah) from a
+// row value. The rest of the value, including whitespace, is verbatim.
+func stripSideLabels(value string) string {
+	return sideLabelPattern.ReplaceAllString(value, "")
 }

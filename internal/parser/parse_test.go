@@ -632,3 +632,101 @@ func TestParseRowsLabelCaseAndSpacingInsensitive(t *testing.T) {
 		t.Errorf("jenisKelamin %v, want PEREMPUAN", v)
 	}
 }
+
+func TestParseRowsLabelOCRVariantOneEdit(t *testing.T) {
+	res := ParseRows([]Row{{Label: "Tempat/Tgi Lahir", Value: "BANDUNG, 01-01-1990"}})
+	if got := res.Fields[ktp.FieldTempatLahir]; got.Status != ktp.StatusOK || *got.Value != "BANDUNG" {
+		t.Errorf("tempatLahir = %v", got)
+	}
+	if got := res.Fields[ktp.FieldTanggalLahir]; got.Status != ktp.StatusOK || *got.Value != "01-01-1990" {
+		t.Errorf("tanggalLahir = %v", got)
+	}
+}
+
+func TestParseRowsLabelOCRVariantDroppedSeparator(t *testing.T) {
+	res := ParseRows([]Row{{Label: "KelDesa", Value: "TANAH RENDAH"}})
+	if got := res.Fields[ktp.FieldKelurahan]; got.Status != ktp.StatusOK || *got.Value != "TANAH RENDAH" {
+		t.Errorf("kelurahan = %v", got)
+	}
+}
+
+func TestParseRowsLabelTwoEditsStaysUnknown(t *testing.T) {
+	res := ParseRows([]Row{{Label: "Kewarganegrn", Value: "WNI"}})
+	if got := res.Fields[ktp.FieldKewarganegaraan]; got.Status != ktp.StatusMissing {
+		t.Errorf("kewarganegaraan = %v, want missing", got)
+	}
+}
+
+func TestParseRowsLabelNoisePartFallback(t *testing.T) {
+	// The label column can carry a misread fragment next to the real
+	// label; the first part matching the known vocabulary wins.
+	res := ParseRows([]Row{{Label: "PELAJARAMAHASISWA Pekerjaan", Value: "SWASTA"}})
+	if got := res.Fields[ktp.FieldPekerjaan]; got.Status != ktp.StatusOK || *got.Value != "SWASTA" {
+		t.Errorf("pekerjaan = %v", got)
+	}
+}
+
+func TestParseRowsLabelNoisePartNoFalseMatch(t *testing.T) {
+	// A value-like fragment that matches no label part keeps the row
+	// unknown; nothing is guessed from value text.
+	res := ParseRows([]Row{{Label: "SEUMUR HIDUP", Value: "X"}})
+	if got := res.Fields[ktp.FieldBerlakuHingga]; got.Status != ktp.StatusMissing {
+		t.Errorf("berlakuHingga = %v, want missing", got)
+	}
+}
+
+func TestParseRowsLabelExactBeatsFuzzy(t *testing.T) {
+	res := ParseRows([]Row{{Label: "AGAMA", Value: "ISLAM"}})
+	if got := res.Fields[ktp.FieldAgama]; got.Status != ktp.StatusOK || *got.Value != "ISLAM" {
+		t.Errorf("agama = %v", got)
+	}
+}
+
+func TestParseRowsTempatTglFullWordLabel(t *testing.T) {
+	// The DKI Jakarta card prints the full word "TANGGAL"; the label is the
+	// same field and splits the same way.
+	r := ParseRows([]Row{{Label: "Tempat/Tanggal Lahir", Value: "Jakarta/22-02-1982"}})
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Jakarta" {
+		t.Errorf("tempatLahir %v, want Jakarta", v)
+	}
+	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "22-02-1982" {
+		t.Errorf("tanggalLahir %v, want 22-02-1982", v)
+	}
+}
+
+func TestParseRowsTempatTglSlashSeparator(t *testing.T) {
+	r := ParseRows([]Row{{Label: "tempat/tgl lahir", Value: "BANDUNG / 01-01-1990"}})
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "BANDUNG" {
+		t.Errorf("tempatLahir %v, want BANDUNG", v)
+	}
+	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "01-01-1990" {
+		t.Errorf("tanggalLahir %v, want 01-01-1990", v)
+	}
+}
+
+func TestParseRowsLabelPrefixMatch(t *testing.T) {
+	// A stray word from the value column after the label does not hide the
+	// field: the leading phrase is still the label.
+	r := ParseRows([]Row{{Label: "Berlaku Hingga SEUMUR", Value: "HIDUP"}})
+	if got := r.Fields[ktp.FieldBerlakuHingga]; got.Status != ktp.StatusOK || *got.Value != "HIDUP" {
+		t.Errorf("berlakuHingga = %v", got)
+	}
+}
+
+func TestParseRowsSideLabelStrippedFromValue(t *testing.T) {
+	// The Gol. Darah column sits next to the name rows; its printed label
+	// must not ride along in a neighboring row's value.
+	r := ParseRows([]Row{{Label: "Jenis Kelamin", Value: "PEREMPUAN Gol Darah:"}})
+	if got := r.Fields[ktp.FieldJenisKelamin]; got.Status != ktp.StatusOK || *got.Value != "PEREMPUAN" {
+		t.Errorf("jenisKelamin = %v", got)
+	}
+}
+
+func TestParseRowsSideLabelMidValueKept(t *testing.T) {
+	// A value that merely mentions the words is not a printed side label;
+	// only a trailing label with separator is stripped.
+	r := ParseRows([]Row{{Label: "Pekerjaan", Value: "GOL DARAH PENGRAJIN"}})
+	if got := r.Fields[ktp.FieldPekerjaan]; got.Status != ktp.StatusOK || *got.Value != "GOL DARAH PENGRAJIN" {
+		t.Errorf("pekerjaan = %v", got)
+	}
+}
