@@ -18,6 +18,12 @@ export const FIELD_NAMES: KtpFieldName[] = [
   'berlakuHingga',
 ];
 
+/** Round a millisecond duration to a whole number; null/undefined -> null. */
+export function roundMs(ms: number | null | undefined): number | null {
+  if (ms === null || ms === undefined) return null;
+  return Math.round(ms);
+}
+
 /** 0..1 score to a percent string; null/undefined -> 'n/a'. */
 export function confidencePercent(confidence: number | null | undefined): string {
   if (confidence === null || confidence === undefined) return 'n/a';

@@ -1,6 +1,12 @@
 import type { FieldResult, KtpResult } from '@internal/ktp-ocr';
 import { describe, expect, it } from 'vitest';
-import { buildReviewedJson, confidencePercent, describeError, FIELD_NAMES } from './format';
+import {
+  buildReviewedJson,
+  confidencePercent,
+  describeError,
+  FIELD_NAMES,
+  roundMs,
+} from './format';
 
 const field = (over: Partial<FieldResult> = {}): FieldResult => ({
   value: 'X',
@@ -64,6 +70,18 @@ describe('buildReviewedJson', () => {
     });
     const parsed = JSON.parse(buildReviewedJson(r, {}));
     expect(parsed.document.warnings[0].code).toBe('NIK_BIRTHDATE_MISMATCH');
+  });
+});
+
+describe('roundMs', () => {
+  it('rounds to whole milliseconds', () => {
+    expect(roundMs(123.4)).toBe(123);
+    expect(roundMs(123.5)).toBe(124);
+    expect(roundMs(0)).toBe(0);
+  });
+  it('returns null for null and undefined', () => {
+    expect(roundMs(null)).toBeNull();
+    expect(roundMs(undefined)).toBeNull();
   });
 });
 

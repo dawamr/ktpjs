@@ -138,12 +138,9 @@ export function ImagePicker({
           e.target.value = '';
         }}
       />
-      <img
-        className="preview"
-        src={previewUrl ?? ''}
-        alt="Selected KTP preview"
-        hidden={previewUrl === null}
-      />
+      {previewUrl !== null && (
+        <img className="preview" src={previewUrl} alt="Selected KTP preview" />
+      )}
     </div>
   );
 }

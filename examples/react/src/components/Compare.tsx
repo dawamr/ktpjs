@@ -7,7 +7,7 @@ import {
   type KtpKitOutcome,
   readKtpKit,
 } from '../compare/ktpKit';
-import { confidencePercent, FIELD_NAMES } from '../lib/format';
+import { confidencePercent, FIELD_NAMES, roundMs } from '../lib/format';
 
 const AGREEMENT_LABEL: Record<Agreement, string> = {
   match: 'match',
@@ -116,8 +116,19 @@ export function CompareView({
       )}
       {sdkResult && (
         <p>
-          Ours (SDK): {sdkResult.meta.status}, {sdkResult.meta.durationMs} ms
+          Ours (SDK): {sdkResult.meta.status}, {roundMs(sdkResult.meta.durationMs)} ms
           {sdkMs !== null ? ` (wall ${sdkMs} ms)` : ''}.
+        </p>
+      )}
+      {outcome && (
+        <p>
+          ktp-kit:{' '}
+          {outcome.ms !== null
+            ? `${roundMs(outcome.ms)} ms (excludes image decode)`
+            : outcome.error !== null
+              ? 'did not run to completion (no timing)'
+              : 'no timing'}
+          .
         </p>
       )}
       {!sdkResult && <p>Run the SDK first (Input section) to fill the &quot;ours&quot; column.</p>}
