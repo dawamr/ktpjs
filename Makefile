@@ -14,7 +14,7 @@ help:
 	@echo 'Targets: check lint test build build-js build-wasm build-native'
 	@echo '         test-wasm test-wasm-browser-core (Phase 3 production)'
 	@echo '         test-wasm-spike test-wasm-browser (spike, throwaway)'
-	@echo '         synthetic-fixtures test-ort-node test-ort-browser measure-ort (Phase 4 spike)'
+	@echo '         example-react build-example-react (React example app)'
 	@echo '         ci audit licenses fmt clean distclean tools'
 
 $(GOLANGCI_LINT) $(GOVULNCHECK):
@@ -71,6 +71,17 @@ build-native:
 .PHONY: build-js
 build-js:
 	$(PNPM) --filter @internal/ktp-ocr run build
+
+# React example app (examples/react): dev server on 127.0.0.1:5180.
+.PHONY: example-react
+example-react:
+	$(PNPM) --filter @internal/example-react dev
+.PHONY: build-example-react
+build-example-react:
+	$(PNPM) --filter @internal/example-react build
+.PHONY: test-example-react
+test-example-react:
+	$(PNPM) --filter @internal/example-react test
 
 # Task 4: Node integration test for the PRODUCTION wasm entry. Builds
 # dist/wasm/ktp-core.wasm + wasm_exec.js (same as build-wasm) and runs the

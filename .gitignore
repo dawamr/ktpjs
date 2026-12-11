@@ -17,5 +17,8 @@ Thumbs.db
 # Generated ORT runner bundle for the Node E2E (make test-ort-node)
 /packages/js/test/wasm-integration/gen/
 
+# React example app generated assets (gitignored, never committed)
+/examples/react/public/
+
 # Authorized local test images: never commit
 /dummy-sample-ktp/

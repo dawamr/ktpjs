@@ -25,10 +25,14 @@ _None (no third-party Go modules)._
 | @types/deep-eql                     | 4.0.2   | MIT               |
 | @types/estree                       | 1.0.11  | MIT               |
 | @types/node                         | 26.6.12 | MIT               |
+| @types/react                        | 19.3.3  | MIT               |
+| @types/react-dom                    | 19.3.0  | MIT               |
+| @vitejs/plugin-react                | 6.3.1   | MIT               |
 | @vitest/mocker                      | 5.1.2   | MIT               |
 | @vitest/spy                         | 5.1.2   | MIT               |
 | assertion-error                     | 2.0.1   | MIT               |
 | chai                                | 6.3.0   | MIT               |
+| csstype                             | 3.2.4   | MIT               |
 | es-module-lexer                     | 2.3.2   | MIT               |
 | esbuild                             | 0.28.2  | MIT               |
 | estree-walker                       | 3.0.3   | MIT               |
@@ -42,7 +46,10 @@ _None (no third-party Go modules)._
 | picomatch                           | 4.0.7   | MIT               |
 | platform                            | 1.3.6   | MIT               |
 | postcss                             | 8.5.34  | MIT               |
+| react                               | 19.3.1  | MIT               |
+| react-dom                           | 19.3.1  | MIT               |
 | rolldown                            | 1.4.0   | MIT               |
+| scheduler                           | 0.28.0  | MIT               |
 | std-env                             | 4.3.0   | MIT               |
 | tinybench                           | 6.2.5   | MIT               |
 | tinyexec                            | 1.5.1   | MIT               |

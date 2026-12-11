@@ -1,0 +1,77 @@
+body {
+  font:
+    14px / 1.45 system-ui,
+    sans-serif;
+  margin: 2rem auto;
+  max-width: 72rem;
+  padding: 0 1rem;
+}
+.notice {
+  background: #fff6e0;
+  border: 1px solid #e0b84a;
+  padding: 0.75rem 1rem;
+}
+.dropzone {
+  border: 2px dashed #999;
+  padding: 1.5rem;
+  text-align: center;
+}
+.dropzone.dragging {
+  border-color: #0a7d22;
+  background: #f0fff2;
+}
+.preview {
+  max-width: 480px;
+  max-height: 320px;
+  display: block;
+  margin-top: 1rem;
+  border: 1px solid #ccc;
+}
+table.review {
+  border-collapse: collapse;
+  width: 100%;
+}
+table.review th,
+table.review td {
+  border: 1px solid #bbb;
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+table.review input {
+  width: 16rem;
+}
+td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+td.raw {
+  color: #555;
+  font-family: ui-monospace, monospace;
+}
+.badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.badge-ok {
+  background: #d9f2dd;
+  color: #0a7d22;
+}
+.badge-missing {
+  background: #eee;
+  color: #555;
+}
+.badge-unreadable {
+  background: #fde2e2;
+  color: #b00020;
+}
+.badge-invalid {
+  background: #ffe8cc;
+  color: #a04a00;
+}
+code {
+  font-family: ui-monospace, monospace;
+}
