@@ -134,9 +134,9 @@ export async function createOrtRunner(options: OrtRunnerOptions): Promise<Infere
 
 - [ ] **Step 1: Verify the pin.** Confirm the exact `onnxruntime-web` version, license, and the WASM asset names for the pinned build from the installed package. Record them in `docs/DEPENDENCIES.md`. If the version/license differs from the expectation, stop and record the deviation before writing code.
 - [ ] **Step 2: Write failing unit tests.** Mock `onnxruntime-web` and `fetch`: strict-without-hash rejects; hash mismatch rejects before session creation; `detect` adds batch and maps `x`/`fetch_name_0`; `recognize` preserves N; malformed output shape rejects; `numThreads` is set to 1; no WebGPU provider; `dispose` releases both sessions.
-- [ ] **Step 3:** Run `pnpm --filter @internal/ktp-ocr test` → FAIL.
+- [ ] **Step 3:** Run `pnpm --filter ktp-go test` → FAIL.
 - [ ] **Step 4:** Implement `modelLoader.ts` and `ortRunner.ts`; add the exact devDependency; run `pnpm install --lockfile-only` (or the repo's pnpm flow).
-- [ ] **Step 5:** `pnpm --filter @internal/ktp-ocr test && pnpm --filter @internal/ktp-ocr typecheck && pnpm exec biome check packages/js` green; `make licenses` shows the ORT row.
+- [ ] **Step 5:** `pnpm --filter ktp-go test && pnpm --filter ktp-go typecheck && pnpm exec biome check packages/js` green; `make licenses` shows the ORT row.
 
 **Checks:** unit tests, typecheck, biome, lockfile diff contains only the pinned ORT subtree, no runtime dependency added to the published package.
 
@@ -300,7 +300,7 @@ export interface KtpOcrOptions {
 - [ ] **Step 3:** Implement `DBDetector`; delete `stubDecoder`; wire `cmd/wasm/main.go`; keep `syscall/js` confined.
 - [ ] **Step 4: Write failing worker tests** for runner selection: `models` present → `createOrtRunner` called with the configured specs and `numThreads=1`; absent → legacy fake; charset metadata malformed → `MODEL_LOAD`; `__ktpInit` receives the validated charset.
 - [ ] **Step 5:** Implement worker selection and config passing; update legacy tests to explicitly select the fake shim.
-- [ ] **Step 6:** `go test ./... && go vet ./... && GOOS=js GOARCH=wasm go build ./cmd/wasm && pnpm --filter @internal/ktp-ocr test && pnpm --filter @internal/ktp-ocr typecheck && pnpm exec biome check packages/js` green.
+- [ ] **Step 6:** `go test ./... && go vet ./... && GOOS=js GOARCH=wasm go build ./cmd/wasm && pnpm --filter ktp-go test && pnpm --filter ktp-go typecheck && pnpm exec biome check packages/js` green.
 
 **Checks:** native DBDetector tests, worker selection tests, WASM build, legacy fake still available only explicitly, no stubDecoder reference remains.
 

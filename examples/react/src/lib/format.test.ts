@@ -1,4 +1,4 @@
-import type { FieldResult, KtpResult } from '@internal/ktp-ocr';
+import type { FieldResult, KtpResult } from 'ktp-go';
 import { describe, expect, it } from 'vitest';
 import {
   buildReviewedJson,

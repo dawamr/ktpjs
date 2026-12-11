@@ -7,7 +7,7 @@ import {
   KtpRecognitionError,
   type KtpResult,
   KtpUnsupportedInputError,
-} from '@internal/ktp-ocr';
+} from 'ktp-go';
 import { useEffect, useRef, useState } from 'react';
 import { CompareView } from './components/Compare';
 import { ImagePicker, ReviewForm } from './components/Review';

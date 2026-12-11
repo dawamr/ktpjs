@@ -11,7 +11,7 @@ enforced by `scripts/check-pins.mjs`, Task 7).
 | @biomejs/biome | 2.6.10  | Formatter and linter for all TypeScript/JS in the repo (root `make lint`, `make fmt`); installed once at the root so every workspace package shares one config (`biome.json`). |
 | vitest         | 5.1.2   | Root-level test runner (`vitest.config.ts`, root `pnpm test`); shared by every workspace package via the pnpm store.                                                           |
 
-## packages/js (`@internal/ktp-ocr`)
+## packages/js (`ktp-go`)
 
 | Package         | Version | Justification                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | --------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,7 +34,7 @@ enforced by `scripts/check-pins.mjs`, Task 7).
 | @types/react-dom     | 19.3.0  | TypeScript declarations for `react-dom/client` in the example.                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ktp-kit              | 0.4.2   | Opt-in side-by-side comparison in the example app (`examples/react` Compare mode): runs the same image through ktp-kit's independent KTP OCR and shows field agreement. Apache-2.0; exact-pinned; devDependency of the example only, never imported by `packages/js` or any Go code, so it never enters the SDK bundle. Its browser assets are self-hosted (copied from the npm package, no download-time network) and loaded via dynamic import only when the user enables Compare. |
 
-All are devDependencies except `react`/`react-dom`, which the example app needs at runtime. The example depends on the workspace SDK via `@internal/ktp-ocr` (`workspace:*`).
+All are devDependencies except `react`/`react-dom`, which the example app needs at runtime. The example depends on the workspace SDK via `ktp-go` (`workspace:*`).
 
 `onnxruntime-web` 1.26.0 is a Phase 4 spike dependency: it ran the real
 det/rec forward passes in Node and HeadlessChrome only (Safari/Firefox

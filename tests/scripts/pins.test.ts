@@ -37,9 +37,9 @@ describe('findFloatingRanges', () => {
     expect(found).toEqual([]);
   });
 
-  it('ignores workspace:* only for internal (@internal/) packages', () => {
+  it('ignores workspace:* only for workspace-internal packages (@internal/ or ktp-go)', () => {
     const found = findFloatingRanges({
-      dependencies: { '@internal/ktp-ocr': 'workspace:*' },
+      dependencies: { 'ktp-go': 'workspace:*' },
       devDependencies: { other: 'workspace:*' },
     });
     expect(found).toEqual(['devDependencies.other: "workspace:*"']);

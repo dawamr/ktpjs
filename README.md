@@ -136,7 +136,7 @@ yang hanya menjadi devDependency contoh dan tidak pernah disalin kodenya.
 | `cmd/wasm`                                                                 | Adaptor browser, build tag `js && wasm`. Satu-satunya pengguna `syscall/js`.                        |
 | `cmd/native`                                                               | Stub entri build native (opsional).                                                                 |
 | `cmd/synthgen`                                                             | Generator fixture tata letak KTP sintetis dan deterministik (nilai fiktif `SINTETIS`).              |
-| `packages/js`                                                              | SDK TypeScript `@internal/ktp-ocr` (worker + runner ORT Web).                                       |
+| `packages/js`                                                              | SDK TypeScript `ktp-go` (worker + runner ORT Web).                                                  |
 | `examples/react`                                                           | Aplikasi contoh React + Vite dengan tab Review dan Compare.                                         |
 | `models/`                                                                  | Hanya `manifest.json`. Berkas biner tidak pernah masuk Git.                                         |
 | `scripts/`                                                                 | Pemeriksaan rantai pasok dan dokumen.                                                               |

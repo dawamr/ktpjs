@@ -3,7 +3,7 @@
 Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
 
 ```
- App ──► @internal/ktp-ocr (TS SDK) ──► Worker ──► Go WASM core
+ App ──► ktp-go (TS SDK) ──► Worker ──► Go WASM core
                                                      │              │ calls interfaces
                                                      │              ▼
                                                      └──► adapter ──► ONNX Runtime Web (Phase 4)
@@ -59,7 +59,7 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
   imported by native code.
 - **Native build** (`cmd/native`, optional): runs the pipeline with fake or
   future real runtimes; used for tests and fixtures.
-- **TS SDK** (`packages/js`, `@internal/ktp-ocr`): implemented in Phase 3
+- **TS SDK** (`packages/js`, `ktp-go`): implemented in Phase 3
   and wired to real inference in Phase 4: `createKtpOCR`, `initialize`,
   `recognize`, `dispose`; input normalization (File/Blob/ImageBitmap/
   HTMLCanvasElement), optional SHA-256 integrity check, ES-module-Web-Worker

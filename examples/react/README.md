@@ -1,7 +1,7 @@
 # examples/react (`@internal/example-react`)
 
 React + Vite manual test app for the browser-local KTP OCR SDK
-(`@internal/ktp-ocr`, packages/js). Everything runs in the browser: the WASM
+(`ktp-go`, packages/js). Everything runs in the browser: the WASM
 core, ONNX Runtime Web, and the two PP-OCRv6 models are self-hosted by the dev
 server; no image or value ever leaves the machine.
 

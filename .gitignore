@@ -16,6 +16,8 @@ Thumbs.db
 
 # Generated ORT runner bundle for the Node E2E (make test-ort-node)
 /packages/js/test/wasm-integration/gen/
+# WASM artifacts copied into the publishable package by `build:wasm`/`prepack`
+/packages/js/wasm/
 
 # React example app generated assets (gitignored, never committed)
 /examples/react/public/

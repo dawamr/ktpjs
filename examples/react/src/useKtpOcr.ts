@@ -1,4 +1,4 @@
-import { createKtpOCR, type KtpOcr } from '@internal/ktp-ocr';
+import { createKtpOCR, type KtpOcr } from 'ktp-go';
 import { useEffect, useRef, useState } from 'react';
 
 export type InitPhase = 'initializing' | 'ready' | 'error';

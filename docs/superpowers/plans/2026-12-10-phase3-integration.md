@@ -242,9 +242,9 @@ Rules: `__ktpRecognize` decodes with `image.Decode`, `ToTensor`, runs `pipeline.
 Error mapping: worker error codes `INIT`→`KtpInitError`, `MODEL_LOAD`→`KtpModelLoadError`, `INTEGRITY`→`KtpIntegrityError`, `UNSUPPORTED_INPUT`→`KtpUnsupportedInputError`, `RECOGNITION`→`KtpRecognitionError`, `DISPOSED`→`KtpDisposedError` (existing classes, no new ones unless a case has no home).
 
 - [ ] **Step 1: Write failing Vitest tests** in `packages/js/test/` (new files: `createKtpOCR.test.ts`, `normalizeInput.test.ts`, `protocol.test.ts`, `wasmLoader.test.ts`): happy path with a stubbed worker (mock `globalThis.Worker`), input normalization edge cases, integrity strict/off/missing-hash, abort before/during recognize, dispose semantics, error-code mapping.
-- [ ] **Step 2:** Run `pnpm --filter @internal/ktp-ocr test` → FAIL.
+- [ ] **Step 2:** Run `pnpm --filter ktp-go test` → FAIL.
 - [ ] **Step 3:** Implement the five modules; keep `createKtpOCR` the only public constructor; update `index.ts` exports if new public types were added.
-- [ ] **Step 4:** `pnpm --filter @internal/ktp-ocr test && pnpm exec biome check packages/js && pnpm run build-js` (or `pnpm --filter @internal/ktp-ocr exec tsc -p tsconfig.build.json`) all green.
+- [ ] **Step 4:** `pnpm --filter ktp-go test && pnpm exec biome check packages/js && pnpm run build-js` (or `pnpm --filter ktp-go exec tsc -p tsconfig.build.json`) all green.
 
 ### Task 6: Real-browser Worker integration test [sequential, after Tasks 4 and 5]
 

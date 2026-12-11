@@ -3,7 +3,7 @@
 // returns snake_case keys close to the Indonesian KTP field names. This module
 // is the single place where the two vocabularies meet; the compare UI never
 // guesses a key.
-import type { KtpFieldName } from '@internal/ktp-ocr';
+import type { KtpFieldName } from 'ktp-go';
 
 /** Our field name -> ktp-kit result key. One entry per field, no fallbacks. */
 export const KTPKIT_FIELD_MAP: Record<KtpFieldName, string> = {

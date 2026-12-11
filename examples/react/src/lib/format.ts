@@ -1,4 +1,4 @@
-import type { FieldStatus, KtpFieldName, KtpResult, Warning } from '@internal/ktp-ocr';
+import type { FieldStatus, KtpFieldName, KtpResult, Warning } from 'ktp-go';
 
 /** The 14 KTP fields in display order (mirrors the SDK's KtpFieldName). */
 export const FIELD_NAMES: KtpFieldName[] = [

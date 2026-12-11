@@ -24,9 +24,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@internal/ktp-ocr':
-        specifier: workspace:*
-        version: link:../../packages/js
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
@@ -36,6 +33,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: 6.3.1
         version: 6.3.1(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2))
+      ktp-go:
+        specifier: workspace:*
+        version: link:../../packages/js
       ktp-kit:
         specifier: 0.4.2
         version: 0.4.2

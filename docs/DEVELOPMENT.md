@@ -52,7 +52,7 @@ make tools           # golangci-lint + govulncheck into .bin/
 make check            # pins, manifest, docs
 pnpm vitest run       # script tests (tests/scripts/)
 go test ./...         # Go contract tests
-pnpm --filter @internal/ktp-ocr exec tsc --noEmit
+pnpm --filter ktp-go exec tsc --noEmit
 GOOS=js GOARCH=wasm go build -o /tmp/ktp-core.wasm ./cmd/wasm
 ```
 

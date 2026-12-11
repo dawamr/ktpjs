@@ -1,10 +1,29 @@
 {
-  "name": "@internal/ktp-ocr",
-  "version": "0.0.0",
-  "private": true,
+  "name": "ktp-go",
+  "version": "0.1.0",
   "license": "Apache-2.0",
   "type": "module",
   "description": "Browser-local KTP OCR SDK: TypeScript surface over the Go/WASM core.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dawamr/ktpjs.git",
+    "directory": "packages/js"
+  },
+  "homepage": "https://github.com/dawamr/ktpjs/tree/main/packages/js#readme",
+  "bugs": {
+    "url": "https://github.com/dawamr/ktpjs/issues"
+  },
+  "keywords": [
+    "ktp",
+    "ocr",
+    "indonesia",
+    "wasm",
+    "webassembly",
+    "onnx",
+    "onnxruntime-web",
+    "browser",
+    "typescript"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -13,13 +32,24 @@
   },
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "wasm",
+    "README.md",
+    "LICENSE"
   ],
   "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json && esbuild dist/worker.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/worker.js && esbuild dist/index.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/index.js"
+    "build": "tsc -p tsconfig.build.json && esbuild dist/worker.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/worker.js && esbuild dist/index.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/index.js",
+    "build:wasm": "node scripts/copy-wasm.mjs",
+    "prepack": "npm run build && npm run build:wasm"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

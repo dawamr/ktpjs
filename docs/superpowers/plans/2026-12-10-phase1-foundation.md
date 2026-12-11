@@ -90,7 +90,7 @@
 ### Task 4: TypeScript SDK package (types, errors, API stub)
 
 **Files:**
-- Create: `packages/js/package.json` (`name: "@internal/ktp-ocr"` placeholder, `type: module`, `exports`, `types`, `files: ["dist"]`, `sideEffects: false`), `packages/js/tsconfig.json` (`strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `resolveJsonModule`, declaration output to `dist`), `packages/js/src/{types.ts,warnings.ts,errors.ts,createKtpOCR.ts,index.ts}`, `packages/js/vitest.config.ts`
+- Create: `packages/js/package.json` (`name: "ktp-go"`, `type: module`, `exports`, `types`, `files: ["dist"]`, `sideEffects: false`), `packages/js/tsconfig.json` (`strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `resolveJsonModule`, declaration output to `dist`), `packages/js/src/{types.ts,warnings.ts,errors.ts,createKtpOCR.ts,index.ts}`, `packages/js/vitest.config.ts`
 - Test: `packages/js/test/{contract.test.ts,errors.test.ts,api-surface.test.ts}`
 
 **Interfaces — Produces** (exported from `index.ts`):
@@ -103,9 +103,9 @@
   - `contract.test.ts`: import `../../../tests/contract/failed-result.json` and assert `satisfies KtpResult` via a typed const (compile-checked by `tsc --noEmit`, also run in the test via `expectTypeOf`); assert `WARNING_CODES` deep-equals `tests/contract/warning-codes.json`.
   - `errors.test.ts`: each subclass `instanceof KtpOcrError`, has its stable `code`, preserves `cause`.
   - `api-surface.test.ts`: the module's runtime export names equal exactly `['createKtpOCR','KtpOcrError',…subclasses,'WARNING_CODES']` and none match `/verif|approve|reject|decision/i`.
-- [ ] **Step 2:** `pnpm --filter @internal/ktp-ocr test` → FAIL.
+- [ ] **Step 2:** `pnpm --filter ktp-go test` → FAIL.
 - [ ] **Step 3:** Implement the files above; `createKtpOCR` stub as specified; no `any`.
-- [ ] **Step 4:** `pnpm --filter @internal/ktp-ocr test` PASS and `pnpm --filter @internal/ktp-ocr exec tsc --noEmit` exits 0.
+- [ ] **Step 4:** `pnpm --filter ktp-go test` PASS and `pnpm --filter ktp-go exec tsc --noEmit` exits 0.
 - [ ] **Step 5: Commit** `feat(js): result types, error classes and API stub`
 
 ### Task 5: Build, lint and test tooling

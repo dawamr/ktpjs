@@ -1,4 +1,4 @@
-import type { KtpFieldName, KtpResult } from '@internal/ktp-ocr';
+import type { KtpFieldName, KtpResult } from 'ktp-go';
 import { useCallback, useEffect, useState } from 'react';
 import { type Agreement, COMPARE_NORMALIZATION, compareRows } from '../compare/diff';
 import {

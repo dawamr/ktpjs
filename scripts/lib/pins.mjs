@@ -11,7 +11,7 @@ const DEP_SECTIONS = [
 
 // Internal packages (the pnpm workspace packages of this monorepo) may use the
 // `workspace:*` protocol; nothing else may.
-const WORKSPACE_INTERNAL_RE = /^@internal\//;
+const WORKSPACE_INTERNAL_RE = /^(?:@internal\/|ktp-go$)/;
 
 const EXACT_SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const GIT_SHA_RE = /^[0-9a-f]{40}$/i;

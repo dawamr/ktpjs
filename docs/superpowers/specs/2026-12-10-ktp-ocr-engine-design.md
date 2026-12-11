@@ -53,7 +53,7 @@ Why it matters: images of identity documents must never leave the device, and th
 ## 5. Architecture [Proposed unless marked]
 
 ```
- App ──► @internal/ktp-ocr (TS SDK) ──► Worker (optional) ──► Go WASM core
+ App ──► ktp-go (TS SDK) ──► Worker (optional) ──► Go WASM core
                                                      │              │ calls interfaces
                                                      │              ▼
                                                      └──► adapter ──► ONNX Runtime Web
@@ -118,7 +118,7 @@ const ocr = await createKtpOCR({ worker: true, modelPath: '/models/', integrity:
 const result = await ocr.recognize(file /* File | Blob | ImageBitmap | HTMLCanvasElement */);
 ocr.dispose();
 ```
-`createKtpOCR()` = construct + `initialize()`; `initialize()` is also callable explicitly for lazy setup. All async. Errors derive from `KtpOcrError` with specific subclasses (init, model-load, integrity-mismatch, unsupported-input, recognition, disposed). `recognize` supports `AbortSignal`. Package name `@internal/ktp-ocr` is a placeholder. [Open: real scope/name and registry]
+`createKtpOCR()` = construct + `initialize()`; `initialize()` is also callable explicitly for lazy setup. All async. Errors derive from `KtpOcrError` with specific subclasses (init, model-load, integrity-mismatch, unsupported-input, recognition, disposed). `recognize` supports `AbortSignal`. Package name is `ktp-go` (public npm registry).
 
 ## 8. Security and privacy [Confirmed requirements; mechanisms Proposed]
 

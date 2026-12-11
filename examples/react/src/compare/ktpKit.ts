@@ -9,7 +9,7 @@
 // and the field values never leave the page; nothing is uploaded. ktp-kit
 // stores only its model files in the browser Cache API under 'ktp-kit-v8'
 // (clearable below); card images and field values are never stored.
-import type { KtpFieldName } from '@internal/ktp-ocr';
+import type { KtpFieldName } from 'ktp-go';
 import { extraKtpKitFields, type KtpKitRaw, ktpKitFlags, mapKtpKitFields } from './mapping';
 
 export interface RgbaImage {

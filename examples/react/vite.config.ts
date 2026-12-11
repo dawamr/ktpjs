@@ -55,6 +55,6 @@ export default defineConfig({
     strictPort: true,
   },
   optimizeDeps: {
-    exclude: ['@internal/ktp-ocr'],
+    exclude: ['ktp-go'],
   },
 });

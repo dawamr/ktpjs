@@ -70,7 +70,7 @@ build-native:
 
 .PHONY: build-js
 build-js:
-	$(PNPM) --filter @internal/ktp-ocr run build
+	$(PNPM) --filter ktp-go run build
 
 # React example app (examples/react): dev server on 127.0.0.1:5180.
 .PHONY: example-react

@@ -3,7 +3,7 @@
 Plan Task 6 (`docs/superpowers/plans/2026-12-10-phase3-integration.md`).
 
 Runs the **production built SDK** (`packages/js/dist` from
-`pnpm --filter @internal/ktp-ocr run build`, plus `dist/wasm` from
+`pnpm --filter ktp-go run build`, plus `dist/wasm` from
 `make build-wasm`) in a real Web Worker in headless Chrome. This is the
 first time the SDK worker runs for real; the Node integration tests
 (`make test-wasm`) drive the Go entry directly and never exercise the

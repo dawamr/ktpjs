@@ -1,7 +1,7 @@
 // Agreement comparison for display only. No ground truth exists in this app,
 // so a "match" only means both engines printed the same text after the stated
 // normalization; it is never a verdict on either value.
-import type { KtpFieldName } from '@internal/ktp-ocr';
+import type { KtpFieldName } from 'ktp-go';
 
 /** Shown on the page next to the table; keep in sync with the implementation. */
 export const COMPARE_NORMALIZATION = 'trim + uppercase, for display only';

@@ -1,4 +1,4 @@
-import type { FieldResult, KtpFieldName } from '@internal/ktp-ocr';
+import type { FieldResult, KtpFieldName } from 'ktp-go';
 import { useEffect, useRef, useState } from 'react';
 import { confidencePercent } from '../lib/format';
 
