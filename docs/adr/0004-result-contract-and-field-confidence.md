@@ -50,6 +50,12 @@ Adopt the spec §6 contract exactly:
   10. `RECOGNITION_FAILED`
   11. `UNSUPPORTED_INPUT` (added Phase 3: un-decodable input fails the
       document result instead of erroring the call)
+  12. `NIK_REPAIRED` (added Phase 4: the NIK value was accepted only after
+      OCR digit repair - separators stripped, confusion characters mapped
+      to digits, never digits inserted - and passed structural validation.
+      The field value is the repaired digits with status `invalid`, and
+      `suggestion` carries the original text. Repair is structural, never
+      identity verification; the warning wording must not claim either.)
 
   The set is expected to grow; additions are additive and recorded in this
   ADR. Phase 1 covers shape only, no recognition behaviour.
@@ -77,6 +83,11 @@ Adopt the spec §6 contract exactly:
 - NIK checks (length, region prefix, birth date, day +40 for female,
   consistency with `tanggalLahir`/`jenisKelamin`) surface as warnings, never
   as proof of identity.
+- One explicit exception to "never silently corrected" (Phase 4 owner
+  decision): a NIK accepted only after structural digit repair is returned
+  as the field value with status `invalid` and a `NIK_REPAIRED` warning
+  whose `suggestion` holds the original text. The repair is never silent
+  and never reads as verification.
 
 ## Unresolved risks
 

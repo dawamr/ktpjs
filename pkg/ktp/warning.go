@@ -29,6 +29,11 @@ const (
 	WarningNIKDOB = "NIK_DOB_MISMATCH"
 	// WarningNIKGender: the NIK gender digit and jenisKelamin disagree.
 	WarningNIKGender = "NIK_GENDER_MISMATCH"
+	// WarningNIKRepaired: the NIK value was accepted only after OCR digit
+	// repair (separators stripped, confusion characters mapped). The field
+	// value is the repaired digits with status invalid; Suggestion carries
+	// the original text. This is structural repair, never verification.
+	WarningNIKRepaired = "NIK_REPAIRED"
 	// WarningFieldLowConfidence: a field score is below the configured
 	// threshold.
 	WarningFieldLowConfidence = "FIELD_LOW_CONFIDENCE"
@@ -56,6 +61,7 @@ var WarningCodes = []string{
 	WarningNIKBirthdateInvalid,
 	WarningNIKDOB,
 	WarningNIKGender,
+	WarningNIKRepaired,
 	WarningFieldLowConfidence,
 	WarningNoDocumentFound,
 	WarningPipelineFailed,
