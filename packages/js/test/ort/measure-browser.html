@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Phase 4 ORT measurement (HeadlessChrome)</title>
+    <style>
+      body { font-family: monospace; margin: 1rem; }
+      #status { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>Phase 4 ORT measurement (HeadlessChrome only)</h1>
+    <div id="status">running…</div>
+    <script type="module">
+      // Task 7 browser measurement page. Runs the REAL pipeline (built SDK
+      // worker, ORT Web WASM EP, manifest-verified models, integrity strict)
+      // over the synthetic fixture and posts per-run timings + JS heap sizes
+      // to /report. Synthetic-only; no accuracy claim; HeadlessChrome only.
+      import { createKtpOCR } from '/sdk/index.js';
+
+      const MODEL_VERSION = 'pp-ocrv6-small-spike';
+      const RUNS = 5;
+      const status = document.getElementById('status');
+      const log = (s) => {
+        status.textContent += `${s}\n`;
+      };
+      function post(r) {
+        return fetch('/report', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(r),
+        }).catch(() => {});
+      }
+      function heapBytes() {
+        // Chromium-only; null elsewhere (reported as unavailable).
+        return performance.memory ? performance.memory.usedJSHeapSize : null;
+      }
+      async function modelSpecs() {
+        const res = await fetch('/models/manifest.json');
+        if (!res.ok) throw new Error(`manifest fetch failed: ${res.status}`);
+        const manifest = await res.json();
+        const pick = (id) => {
+          const m = manifest.models.find((x) => x.id === id);
+          if (!m) throw new Error(`manifest entry ${id} missing`);
+          return { file: m.file, sha256: m.sha256 };
+        };
+        return { det: pick('pp-ocrv6-det-small'), rec: pick('pp-ocrv6-rec-small') };
+      }
+      async function main() {
+        const runs = [];
+        try {
+          const [MODELS, config] = await Promise.all([
+            modelSpecs(),
+            (async () => {
+              const res = await fetch('/config.json');
+              if (!res.ok) throw new Error(`config fetch failed: ${res.status}`);
+              return res.json();
+            })(),
+          ]);
+          const t0 = performance.now();
+          const ocr = await createKtpOCR({
+            modelPath: '/models/',
+            wasmPath: '/wasm/',
+            integrity: 'strict',
+            wasmIntegrity: { sha256: config.wasmSha256 },
+            models: { ...MODELS, modelVersion: MODEL_VERSION },
+          });
+          const initMs = performance.now() - t0;
+          log(`init: ${initMs.toFixed(1)}ms`);
+          const fixtureRes = await fetch('/synthetic/ktp-clean.png');
+          if (!fixtureRes.ok) throw new Error(`fixture fetch failed: ${fixtureRes.status}`);
+          const blob = await fixtureRes.blob();
+          const heapBefore = heapBytes();
+          for (let i = 1; i <= RUNS; i++) {
+            const t1 = performance.now();
+            const result = await ocr.recognize(blob);
+            const totalMs = performance.now() - t1;
+            const heap = heapBytes();
+            runs.push({
+              run: i,
+              totalRecognizeMs: totalMs,
+              metaDurationMs: result.meta.durationMs,
+              usedJSHeapSize: heap,
+              status: result.meta.status,
+            });
+            log(
+              `run ${i}: total=${totalMs.toFixed(1)}ms meta=${result.meta.durationMs}ms heap=${heap ?? 'unavailable'}`,
+            );
+          }
+          const heapAfter = heapBytes();
+          await post({
+            type: 'done',
+            status: 'PASS',
+            report: {
+              initMs,
+              runs,
+              heapBefore,
+              heapAfter,
+              growthBytes: heapBefore !== null && heapAfter !== null ? heapAfter - heapBefore : null,
+              performanceMemoryAvailable: typeof performance.memory !== 'undefined',
+            },
+          });
+        } catch (e) {
+          log(`ERROR: ${e?.stack ?? e}`);
+          await post({ type: 'done', status: 'ERROR', error: { message: e?.stack ?? String(e) } });
+        }
+      }
+      main();
+    </script>
+  </body>
+</html>

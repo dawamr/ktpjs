@@ -4,6 +4,9 @@
 // .gen/ort-runner.mjs (gitignored); onnxruntime-web stays external so the
 // same node_modules copy used by the vitest smoke is loaded at runtime.
 
+export { InferenceSession } from 'onnxruntime-web';
+export type { ModelSpec } from '../../src/modelLoader';
+export { loadModel } from '../../src/modelLoader';
 export { extractCharset } from '../../src/onnxMetadata';
 export type { InferenceRunner, OrtRunnerOptions, RunnerPayload } from '../../src/ortRunner';
 export { createOrtRunner } from '../../src/ortRunner';

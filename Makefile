@@ -14,7 +14,7 @@ help:
 	@echo 'Targets: check lint test build build-js build-wasm build-native'
 	@echo '         test-wasm test-wasm-browser-core (Phase 3 production)'
 	@echo '         test-wasm-spike test-wasm-browser (spike, throwaway)'
-	@echo '         synthetic-fixtures test-ort-node test-ort-browser (Phase 4 spike)'
+	@echo '         synthetic-fixtures test-ort-node test-ort-browser measure-ort (Phase 4 spike)'
 	@echo '         ci audit licenses fmt clean distclean tools'
 
 $(GOLANGCI_LINT) $(GOVULNCHECK):
@@ -128,6 +128,17 @@ test-ort-node: build-wasm synthetic-fixtures
 test-ort-browser: build-wasm build-js synthetic-fixtures
 	mkdir -p dist/browser-ort
 	$(NODE) packages/js/test/browser/ort/ort-run.mjs
+# Task 7: measurements harness. Builds both artifacts, runs the Node
+# measurement (load cold/warm, per-stage latency over 7 recognize runs,
+# memory, transfer sizes) and the HeadlessChrome measurement (5 runs,
+# performance.memory where available), then merges dist/measure/report.json.
+# Synthetic-only; no accuracy claim.
+.PHONY: measure-ort
+measure-ort: build-wasm build-js synthetic-fixtures
+	mkdir -p packages/js/test/wasm-integration/gen
+	cd packages/js && ./node_modules/.bin/esbuild test/wasm-integration/ort-node-entry.ts --bundle --format=esm --platform=node --target=node26 --external:onnxruntime-web --outfile=test/wasm-integration/gen/ort-runner.mjs
+	$(NODE) packages/js/test/ort/measure.mjs
+	$(NODE) packages/js/test/ort/measure-browser-run.mjs
 .PHONY: clean
 clean:
 	rm -rf dist
