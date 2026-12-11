@@ -9,6 +9,7 @@ import {
   KtpUnsupportedInputError,
 } from '@internal/ktp-ocr';
 import { useEffect, useRef, useState } from 'react';
+import { CompareView } from './components/Compare';
 import { ImagePicker, ReviewForm } from './components/Review';
 import { buildReviewedJson, describeError } from './lib/format';
 import { useKtpOcr } from './useKtpOcr';
@@ -42,6 +43,7 @@ export default function App() {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [runError, setRunError] = useState<unknown>(null);
   const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<'review' | 'compare'>('review');
   const abortRef = useRef<AbortController | null>(null);
 
   // Revoke the previous object URL whenever the file changes or on unmount.
@@ -61,6 +63,7 @@ export default function App() {
     setEdits({});
     setRunError(null);
     setRecognizeMs(null);
+    setTab('review');
   }
 
   async function run() {
@@ -155,33 +158,55 @@ export default function App() {
 
       {result && (
         <section>
-          <h2>Review</h2>
-          <p>
-            meta.status: <code>{result.meta.status}</code>, model:{' '}
-            <code>{result.meta.modelVersion}</code>, duration: {result.meta.durationMs} ms,
-            verification: <code>{result.meta.verification}</code>
-          </p>
-          {result.warnings.length > 0 && (
-            <div>
-              <h3>Document warnings</h3>
-              {result.warnings.map((w) => (
-                <p key={w.code}>
-                  <code>{w.code}</code> {w.message}
-                </p>
-              ))}
-            </div>
-          )}
-          <ReviewForm
-            fields={result.fields}
-            edits={edits}
-            onChange={(name, value) => setEdits((prev) => ({ ...prev, [name]: value }))}
-          />
-          <p>
-            <button type="button" onClick={copyJson}>
-              Copy reviewed JSON
+          <nav aria-label="Result views" className="tabs">
+            <button type="button" aria-pressed={tab === 'review'} onClick={() => setTab('review')}>
+              Review
             </button>
-            {copied && <span> Copied to clipboard.</span>}
-          </p>
+            <button
+              type="button"
+              aria-pressed={tab === 'compare'}
+              onClick={() => setTab('compare')}
+            >
+              Compare
+            </button>
+          </nav>
+          {tab === 'review' && (
+            <>
+              <h2>Review</h2>
+              <p>
+                meta.status: <code>{result.meta.status}</code>, model:{' '}
+                <code>{result.meta.modelVersion}</code>, duration: {result.meta.durationMs} ms,
+                verification: <code>{result.meta.verification}</code>
+              </p>
+              {result.warnings.length > 0 && (
+                <div>
+                  <h3>Document warnings</h3>
+                  {result.warnings.map((w) => (
+                    <p key={w.code}>
+                      <code>{w.code}</code> {w.message}
+                    </p>
+                  ))}
+                </div>
+              )}
+              <ReviewForm
+                fields={result.fields}
+                edits={edits}
+                onChange={(name, value) => setEdits((prev) => ({ ...prev, [name]: value }))}
+              />
+              <p>
+                <button type="button" onClick={copyJson}>
+                  Copy reviewed JSON
+                </button>
+                {copied && <span> Copied to clipboard.</span>}
+              </p>
+            </>
+          )}
+          {tab === 'compare' && (
+            <>
+              <h2>Compare</h2>
+              <CompareView file={file} sdkResult={result} sdkMs={recognizeMs} />
+            </>
+          )}
         </section>
       )}
     </main>

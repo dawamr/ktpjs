@@ -75,3 +75,26 @@ td.raw {
 code {
   font-family: ui-monospace, monospace;
 }
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.tabs button[aria-pressed="true"] {
+  font-weight: 700;
+}
+.compare td,
+.compare th {
+  vertical-align: top;
+}
+.agreement-differ {
+  background: #fde2e2;
+}
+.agreement-ours-missing,
+.agreement-theirs-missing {
+  background: #ffe8cc;
+}
+.agreement-both-missing {
+  background: #eee;
+  color: #555;
+}

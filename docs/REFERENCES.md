@@ -33,7 +33,12 @@ code from these projects enters this repository.
 
 - **Links:** npm <https://www.npmjs.com/package/ktp-kit> · repo
   <https://github.com/Khusyasy/ktp-kit> (package dir `packages/ktp-kit`)
-- **Version looked at:** `0.4.2`, latest on npm (published 2026-12-01).
+- **Version looked at:** `0.4.2`, latest on npm (published 2026-12-01). As of
+  2026-12-11 it is ALSO a pinned devDependency of `examples/react` only, for
+  the opt-in Compare mode (same image through our SDK and ktp-kit, agreement
+  display). Isolation rules: never imported by `packages/js` or the Go code,
+  never in the SDK bundle, no ktp-kit source in this repo. Details in
+  `examples/react/README.md` (Compare mode section).
 - **License:** Apache-2.0, stated on npm and in the repo `LICENSE`. Bundled
   parts carry their own notices: PP-OCRv6 detector/recognizer and DocAligner
   Apache-2.0, region codes MIT, onnxruntime-web and brotli-dec-wasm MIT,

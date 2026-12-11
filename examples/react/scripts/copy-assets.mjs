@@ -7,6 +7,8 @@
 //   public/config.json  (SHA-256 of the built ktp-core.wasm)
 // public/ is gitignored and fully generated: never edit it by hand.
 // Node built-ins only.
+
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -103,6 +105,32 @@ fs.writeFileSync(
   path.join(PUBLIC, 'config.json'),
   `${JSON.stringify({ wasmSha256: sha256(path.join(PUBLIC, 'wasm', 'ktp-core.wasm')) })}\n`,
 );
+// ktp-kit assets for the example's opt-in Compare mode. Copied locally from
+// the installed npm package by ktp-kit's own CLI (models ship in the
+// @ktp-kit/models package): no network at this step, and no network at
+// runtime either (same-origin /ktp-kit/ only). Optional: without it the
+// example works fine and Compare mode reports the missing assets.
+try {
+  const exampleRequire = createRequire(path.join(APP, 'package.json'));
+  // ktp-kit's exports map does not expose bin/, so locate the package dir by
+  // walking up from its resolved main entry (same trick as ORT above).
+  let ktpKitRoot = path.dirname(exampleRequire.resolve('ktp-kit'));
+  while (ktpKitRoot !== path.dirname(ktpKitRoot)) {
+    const pkg = path.join(ktpKitRoot, 'package.json');
+    if (fs.existsSync(pkg) && JSON.parse(fs.readFileSync(pkg, 'utf8')).name === 'ktp-kit') {
+      break;
+    }
+    ktpKitRoot = path.dirname(ktpKitRoot);
+  }
+  const ktpKitCli = path.join(ktpKitRoot, 'bin', 'cli.js');
+  execFileSync(process.execPath, [ktpKitCli, 'assets', path.join(PUBLIC, 'ktp-kit')], {
+    stdio: 'inherit',
+  });
+} catch (err) {
+  console.warn(
+    `copy-assets: skipping ktp-kit assets (${err instanceof Error ? err.message : err}); Compare mode will be unavailable`,
+  );
+}
 
 console.log('copy-assets: copied to examples/react/public/:');
 console.log('  wasm/ktp-core.wasm, wasm/wasm_exec.js');
