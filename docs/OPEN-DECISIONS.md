@@ -3,9 +3,9 @@
 Outstanding items carried from spec §12. Resolve with the named evidence or review before the relevant implementation is committed.
 
 1. **Exact `Detector`/`Recognizer` signatures and tensor type** — **Resolved by decision (2026-12-10): approach B approved by the owner** (ADR-0001 addendum accepted); the Phase 3 async-bridge spike implemented the existing `Detect`/`Recognize` signatures unchanged across the Go↔JS bridge. The signatures still **unfrozen** pending the first authorized-data
-benchmark (the Phase 4 spike used the same shapes end to end on synthetic
-fixtures; it does not freeze them). Keep the placeholder contracts unstable
-until then.
+   benchmark (the Phase 4 spike used the same shapes end to end on synthetic
+   fixtures; it does not freeze them). Keep the placeholder contracts unstable
+   until then.
 2. **WASM size and cold-start budgets; target browsers/devices (minimum browser matrix)** — **measure-first** on target devices; establish budgets and minimum versions from the first benchmark.
 3. **Which models, their licenses, and whether KTP-specific preprocessing suffices** — **partially resolved for the spike (2026-12-11):** the owner approved the PP-OCRv6 small det + rec set (RapidOCR v3.10.0 ONNX, stock weights) for the Phase 4 spike; the spike ran end to end on synthetic fixtures only. The per-file weights license is unverified (`Apache-2.0` recorded by repo inheritance) and **owner legal sign-off remains open** — no production model shipping until resolved. KTP-specific preprocessing evaluation still needs authorized data.
 4. **Authorized/synthetic test data source for accuracy fixtures** — **owner-needed** source and authorization; only synthetic or explicitly authorized data may be used. Real KTP accuracy is unmeasured: the Phase 4 spike proves wiring on synthetic fixtures, nothing about real-world accuracy.

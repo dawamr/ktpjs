@@ -17,12 +17,12 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
 | --- | ---------------------------------------------------------------------- | -------------------------------------- | ----- | ------------------------------------------------------------------------------------- |
 | 1   | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image`                       | 2     | implemented (primitives)                                                              |
 | 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | crop primitive implemented; KTP alignment not yet implemented                         |
-| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | spike implemented (DB postprocess + crop/resize; axis-aligned only)                    |
-| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | spike implemented (decodes rec ONNX output; probabilities, no softmax)                 |
+| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | spike implemented (DB postprocess + crop/resize; axis-aligned only)                   |
+| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | spike implemented (decodes rec ONNX output; probabilities, no softmax)                |
 | 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | implemented (text lines)                                                              |
 | 6   | Validation (NIK structure, dates, region codes)                        | `internal/validation`                  | 2     | implemented (structural)                                                              |
-| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | implemented; wired to real Go stages and the ORT runner in the Phase 4 spike            |
-| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | implemented (promise bridge + production entry; fake runner is legacy-shim only)       |
+| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | implemented; wired to real Go stages and the ORT runner in the Phase 4 spike          |
+| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | implemented (promise bridge + production entry; fake runner is legacy-shim only)      |
 | 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | spike implemented (ORT Web 1.26.0, WASM EP, numThreads=1; Node + HeadlessChrome only) |
 
 ## What is implemented now (Phases 2–4 spike)

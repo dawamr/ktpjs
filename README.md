@@ -69,16 +69,16 @@ synthetic data only; see the honesty boundary above.
 
 ## Layout
 
-| Path                                                                | Purpose                                                                                       |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `pkg/ktp`                                                           | Public Go result contract (fields, statuses, warnings).                                       |
+| Path                                                                | Purpose                                                                                               |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `pkg/ktp`                                                           | Public Go result contract (fields, statuses, warnings).                                               |
 | `internal/{image,detection,recognition,parser,validation,pipeline}` | Go logic packages; all implemented in Phases 2–4 (detection/recognition joined in the Phase 4 spike). |
-| `cmd/wasm`                                                          | Browser adapter, build tag `js && wasm`; the only `syscall/js` user.                          |
-| `cmd/native`                                                        | Optional native build entry stub.                                                             |
-| `cmd/synthgen`                                                      | Deterministic synthetic KTP-layout fixture generator (fictitious `SINTETIS` values only).     |
-| `packages/js`                                                       | `@internal/ktp-ocr` TypeScript SDK (worker + ORT Web runner).                                 |
-| `models/`                                                           | `manifest.json` only; binaries never in Git (spike models live gitignored in `models/`).      |
-| `scripts/`                                                          | Supply-chain and docs checks.                                                                 |
-| `docs/`                                                             | Architecture, security, privacy, pipeline, model and dev guides; ADRs.                        |
+| `cmd/wasm`                                                          | Browser adapter, build tag `js && wasm`; the only `syscall/js` user.                                  |
+| `cmd/native`                                                        | Optional native build entry stub.                                                                     |
+| `cmd/synthgen`                                                      | Deterministic synthetic KTP-layout fixture generator (fictitious `SINTETIS` values only).             |
+| `packages/js`                                                       | `@internal/ktp-ocr` TypeScript SDK (worker + ORT Web runner).                                         |
+| `models/`                                                           | `manifest.json` only; binaries never in Git (spike models live gitignored in `models/`).              |
+| `scripts/`                                                          | Supply-chain and docs checks.                                                                         |
+| `docs/`                                                             | Architecture, security, privacy, pipeline, model and dev guides; ADRs.                                |
 
 More: `CONTRIBUTING.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md`.

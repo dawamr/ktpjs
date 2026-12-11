@@ -25,26 +25,26 @@ make tools           # golangci-lint + govulncheck into .bin/
 
 ## Make targets
 
-| Target              | What it does                                                     |
-| ------------------- | ---------------------------------------------------------------- |
-| `make help`         | List targets                                                     |
-| `make test`         | `go test ./...` + `pnpm -r test`                                 |
-| `make lint`         | `golangci-lint run` + `biome check .`                            |
-| `make fmt`          | `golangci-lint fmt` + `biome check --write .`                    |
-| `make build`        | `build-wasm` + `build-native` + `make build-js`                  |
-| `make build-wasm`   | `dist/wasm/ktp-core.wasm` + `wasm_exec.js` copy                  |
-| `make build-native` | `dist/native/ktp-native` from `cmd/native`                       |
-| `make build-js`     | `tsc -p packages/js/tsconfig.build.json`                         |
-| `make check`        | `check-pins` + `check-manifest` + `check-docs`                   |
-| `make licenses`     | regenerate `docs/LICENSES.md`                                    |
-| `make audit`        | `govulncheck ./...` + `pnpm audit --prod` (network, dev/CI only) |
-| `make clean`        | remove `dist/`, `packages/js/dist/`, coverage output             |
-| `make distclean`    | `clean` + remove `.bin/`                                         |
-| `make tools`        | install the pinned linters                                       |
+| Target                    | What it does                                                                |
+| ------------------------- | --------------------------------------------------------------------------- |
+| `make help`               | List targets                                                                |
+| `make test`               | `go test ./...` + `pnpm -r test`                                            |
+| `make lint`               | `golangci-lint run` + `biome check .`                                       |
+| `make fmt`                | `golangci-lint fmt` + `biome check --write .`                               |
+| `make build`              | `build-wasm` + `build-native` + `make build-js`                             |
+| `make build-wasm`         | `dist/wasm/ktp-core.wasm` + `wasm_exec.js` copy                             |
+| `make build-native`       | `dist/native/ktp-native` from `cmd/native`                                  |
+| `make build-js`           | `tsc -p packages/js/tsconfig.build.json`                                    |
+| `make check`              | `check-pins` + `check-manifest` + `check-docs`                              |
+| `make licenses`           | regenerate `docs/LICENSES.md`                                               |
+| `make audit`              | `govulncheck ./...` + `pnpm audit --prod` (network, dev/CI only)            |
+| `make clean`              | remove `dist/`, `packages/js/dist/`, coverage output                        |
+| `make distclean`          | `clean` + remove `.bin/`                                                    |
+| `make tools`              | install the pinned linters                                                  |
 | `make synthetic-fixtures` | deterministic synthetic KTP fixtures into `dist/synthetic/` (Phase 4 spike) |
-| `make test-ort-node` | Node E2E over the real ORT pipeline + synthetic fixture (spike) |
-| `make test-ort-browser` | HeadlessChrome E2E of the ORT pipeline (spike; Node only otherwise) |
-| `make measure-ort`  | Node + HeadlessChrome measurement harness into `dist/measure/` (spike) |
+| `make test-ort-node`      | Node E2E over the real ORT pipeline + synthetic fixture (spike)             |
+| `make test-ort-browser`   | HeadlessChrome E2E of the ORT pipeline (spike; Node only otherwise)         |
+| `make measure-ort`        | Node + HeadlessChrome measurement harness into `dist/measure/` (spike)      |
 
 ## Verification commands
 
