@@ -50,34 +50,110 @@ Paket berisi `dist/` (JS dan worker ESM) serta `wasm/` (`ktp-core.wasm` dan
 
 ## 🚀 Pemakaian
 
+### Versi ringkas
+
+Opsi minimum: lokasi model dan hash-nya. Sisanya memakai default (`wasmPath`
+`/wasm/`, mode integritas `off`).
+
 ```ts
 import { createKtpOCR } from 'ktp-go';
 
 const ocr = await createKtpOCR({
-  modelPath: '/models/', // wajib: model yang Anda host sendiri
-  wasmPath: '/wasm/', // default '/wasm/'
+  modelPath: '/models/',
   models: {
     det: { file: 'det.onnx', sha256: '<sha256-det>' },
     rec: { file: 'rec.onnx', sha256: '<sha256-rec>' },
   },
-  wasmIntegrity: { sha256: '<sha256-ktp-core-wasm>' }, // opsional
 });
 
 const result = await ocr.recognize(file); // File | Blob | ImageBitmap | canvas
+console.log(result.fields.nama.value, result.fields.nik.status);
 
-console.log(result.fields.nama.value); // nilai ternormalisasi, atau null
-console.log(result.fields.nik.status); // 'ok' | 'missing' | 'unreadable' | 'invalid'
-console.log(result.meta.verification); // selalu 'unverified'
-
-ocr.dispose(); // lepaskan WASM dan hentikan worker
+ocr.dispose();
 ```
 
-Pembatalan didukung lewat `AbortSignal`:
+> Tanpa opsi `models`, SDK memakai runner tiruan lama (hanya gema sintetis,
+> tanpa model dan tanpa OCR sungguhan). Selalu isi `models` untuk OCR nyata.
+
+### Versi advance
+
+Integritas ketat, pembatalan, penanganan error, dan pembacaan peringatan.
 
 ```ts
-const ctrl = new AbortController();
-const result = await ocr.recognize(file, { signal: ctrl.signal });
+import {
+  createKtpOCR,
+  KtpDisposedError,
+  KtpIntegrityError,
+  KtpModelLoadError,
+  KtpOcrError,
+  KtpUnsupportedInputError,
+  WARNING_CODES,
+} from 'ktp-go';
+
+const initCtrl = new AbortController();
+
+let ocr;
+try {
+  ocr = await createKtpOCR({
+    worker: true, // satu-satunya mode yang didukung saat ini
+    modelPath: '/models/',
+    wasmPath: '/assets/ktp/', // lokasi ktp-core.wasm dan wasm_exec.js
+    integrity: 'strict', // tolak WASM bila SHA-256 tidak cocok (fail closed)
+    wasmIntegrity: { sha256: '<sha256-ktp-core-wasm>' },
+    models: {
+      det: { file: 'det.onnx', sha256: '<sha256-det>' },
+      rec: { file: 'rec.onnx', sha256: '<sha256-rec>' },
+      ortWasmPath: '/assets/ktp/ort/', // default: `${wasmPath}ort/`
+      modelVersion: 'pp-ocrv6-small', // dicatat di result.meta.modelVersion
+    },
+    signal: initCtrl.signal, // batalkan inisialisasi
+  });
+} catch (err) {
+  if (err instanceof KtpIntegrityError) {
+    // Hash tidak cocok: jangan lanjutkan, periksa aset di server.
+  } else if (err instanceof KtpModelLoadError) {
+    // Berkas model/WASM gagal diambil.
+  }
+  throw err;
+}
+
+// Tiap pemanggilan bisa dibatalkan sendiri.
+const runCtrl = new AbortController();
+setTimeout(() => runCtrl.abort(), 15_000);
+
+try {
+  const result = await ocr.recognize(canvasOrBitmap, { signal: runCtrl.signal });
+
+  // Status pemrosesan, bukan status identitas.
+  console.log(result.meta.status, `${result.meta.durationMs} ms`);
+
+  for (const [name, field] of Object.entries(result.fields)) {
+    if (field.status !== 'ok') {
+      console.warn(name, field.status, field.raw); // minta pengguna mengoreksi
+    }
+  }
+
+  // Peringatan tingkat dokumen dan per field memakai kode yang stabil.
+  const nikIssues = result.fields.nik.warnings.map((w) => w.code);
+  const known = new Set<string>(WARNING_CODES);
+  console.log(nikIssues.filter((c) => known.has(c)));
+} catch (err) {
+  if (err instanceof KtpUnsupportedInputError) {
+    // Format masukan tidak didukung.
+  } else if (err instanceof KtpDisposedError) {
+    // recognize() dipanggil setelah dispose().
+  } else if (err instanceof KtpOcrError) {
+    console.error(err.code, err.message); // semua error SDK punya `code`
+  } else {
+    throw err;
+  }
+} finally {
+  ocr.dispose();
+}
 ```
+
+Catatan: hasil selalu `unverified`. Tampilkan setiap field kepada pengguna untuk
+ditinjau sebelum dikirim.
 
 ## 🗂️ Field hasil
 
