@@ -10,7 +10,10 @@ Phase 3 layout:
 - `wasmLoader.ts`: fetch (`redirect: 'error'`) + optional WebCrypto SHA-256 (`strict` fail-closed; strict without a hash is an init error; `off` skips).
 - `types.ts`: options/result contract; `errors.ts`: error hierarchy.
 
-Build (`pnpm --filter @internal/ktp-ocr run build`)Status and evidence boundary (Phase 3): the inference runner is a fake
+Build (`pnpm --filter @internal/ktp-ocr run build`)
+Phase 4 spike status: `ortRunner.ts` + `modelLoader.ts` exist and are unit
+tested (mocked ORT/fetch), but `worker.ts` still uses the Phase 3 fake runner;
+the ORT wiring lands in Task 5. No accuracy claim.
 (Phase 3 fake, same semantics as the Node integration fake); there are no
 real OCR models and no ONNX Runtime Web. Extraction is partial only: the
 Go-side decoder stub returns no text lines, so every field is `missing`

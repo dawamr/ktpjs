@@ -24,6 +24,7 @@ _None (no third-party Go modules)._
 | @types/chai                         | 5.2.3   | MIT               |
 | @types/deep-eql                     | 4.0.2   | MIT               |
 | @types/estree                       | 1.0.11  | MIT               |
+| @types/node                         | 26.6.12 | MIT               |
 | @vitest/mocker                      | 5.1.2   | MIT               |
 | @vitest/spy                         | 5.1.2   | MIT               |
 | assertion-error                     | 2.0.1   | MIT               |
@@ -36,24 +37,41 @@ _None (no third-party Go modules)._
 | magic-string                        | 1.4.5   | MIT               |
 | nanoid                              | 3.3.20  | MIT               |
 | obug                                | 3.0.0   | MIT               |
+| onnxruntime-common                  | 1.26.0  | MIT               |
+| onnxruntime-web                     | 1.26.0  | MIT               |
 | picomatch                           | 4.0.7   | MIT               |
+| platform                            | 1.3.6   | MIT               |
 | postcss                             | 8.5.34  | MIT               |
 | rolldown                            | 1.4.0   | MIT               |
 | std-env                             | 4.3.0   | MIT               |
 | tinybench                           | 6.2.5   | MIT               |
 | tinyexec                            | 1.5.1   | MIT               |
 | tinyglobby                          | 0.2.17  | MIT               |
+| undici-types                        | 8.9.0   | MIT               |
 | vite                                | 8.4.2   | MIT               |
 | vitest                              | 5.1.2   | MIT               |
 | why-is-node-running                 | 3.2.1   | MIT               |
+| @protobufjs/aspromise               | 1.1.2   | BSD-3-Clause      |
+| @protobufjs/base64                  | 1.1.2   | BSD-3-Clause      |
+| @protobufjs/codegen                 | 2.0.5   | BSD-3-Clause      |
+| @protobufjs/eventemitter            | 1.1.1   | BSD-3-Clause      |
+| @protobufjs/fetch                   | 1.1.1   | BSD-3-Clause      |
+| @protobufjs/float                   | 1.0.2   | BSD-3-Clause      |
+| @protobufjs/path                    | 1.1.2   | BSD-3-Clause      |
+| @protobufjs/pool                    | 1.1.0   | BSD-3-Clause      |
+| @protobufjs/utf8                    | 1.1.2   | BSD-3-Clause      |
+| protobufjs                          | 7.6.6   | BSD-3-Clause      |
+| source-map-js                       | 1.3.0   | BSD-3-Clause      |
 | @typescript/typescript-darwin-arm64 | 7.0.2   | Apache-2.0        |
 | detect-libc                         | 2.1.2   | Apache-2.0        |
 | expect-type                         | 1.4.0   | Apache-2.0        |
+| flatbuffers                         | 25.9.23 | Apache-2.0        |
+| long                                | 5.3.2   | Apache-2.0        |
 | typescript                          | 7.0.2   | Apache-2.0        |
+| guid-typescript                     | 1.0.9   | ISC               |
+| picocolors                          | 1.1.1   | ISC               |
 | lightningcss                        | 1.33.0  | MPL-2.0           |
 | lightningcss-darwin-arm64           | 1.33.0  | MPL-2.0           |
-| picocolors                          | 1.1.1   | ISC               |
-| source-map-js                       | 1.3.0   | BSD-3-Clause      |
 
 ## Models (manifest)
 
