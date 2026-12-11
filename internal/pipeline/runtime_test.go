@@ -5,6 +5,8 @@ package pipeline
 import (
 	"context"
 	"testing"
+
+	"ktp-ocr/internal/parser"
 )
 
 var _ Detector = fakeDetector{}
@@ -12,8 +14,8 @@ var _ Recognizer = fakeRecognizer{}
 
 type fakeDetector struct{}
 
-func (fakeDetector) Detect(_ context.Context, in Tensor) (Tensor, error) {
-	return in, nil
+func (fakeDetector) Detect(_ context.Context, in Tensor) (Tensor, []parser.Box, error) {
+	return in, nil, nil
 }
 
 type fakeRecognizer struct{}

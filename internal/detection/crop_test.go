@@ -22,7 +22,7 @@ func graySrc() image.Image {
 func TestCropResizeShape(t *testing.T) {
 	src := graySrc()
 	boxes := []Box{{X0: 0, Y0: 0, X1: 4, Y1: 4}, {X0: 4, Y0: 2, X1: 8, Y1: 6}}
-	tsr, err := CropResize(src, boxes, 48)
+	tsr, _, err := CropResize(src, boxes, 48)
 	if err != nil {
 		t.Fatalf("CropResize: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestCropResizeShape(t *testing.T) {
 func TestCropResizeNormalization(t *testing.T) {
 	src := image.Image{Width: 2, Height: 2, Format: image.PixelRGB8,
 		Pix: []uint8{255, 0, 128, 255, 0, 128, 255, 0, 128, 255, 0, 128}}
-	tsr, err := CropResize(src, []Box{{X0: 0, Y0: 0, X1: 2, Y1: 2}}, 2)
+	tsr, _, err := CropResize(src, []Box{{X0: 0, Y0: 0, X1: 2, Y1: 2}}, 2)
 	if err != nil {
 		t.Fatalf("CropResize: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestCropResizePaddingIsZero(t *testing.T) {
 	src := graySrc()
 	// Two crops of different widths: taller narrow box and shorter wide box.
 	boxes := []Box{{X0: 0, Y0: 0, X1: 2, Y1: 6}, {X0: 4, Y0: 2, X1: 8, Y1: 4}}
-	tsr, err := CropResize(src, boxes, 48)
+	tsr, _, err := CropResize(src, boxes, 48)
 	if err != nil {
 		t.Fatalf("CropResize: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestCropResizeSortsTopToBottomLeftToRight(t *testing.T) {
 	src := graySrc()
 	// Deliberately unsorted input.
 	boxes := []Box{{X0: 4, Y0: 4, X1: 8, Y1: 6}, {X0: 0, Y0: 4, X1: 2, Y1: 6}, {X0: 0, Y0: 0, X1: 2, Y1: 2}}
-	tsr, err := CropResize(src, boxes, 48)
+	tsr, _, err := CropResize(src, boxes, 48)
 	if err != nil {
 		t.Fatalf("CropResize: %v", err)
 	}
@@ -116,13 +116,13 @@ func TestCropResizeSortsTopToBottomLeftToRight(t *testing.T) {
 
 func TestCropResizeErrors(t *testing.T) {
 	src := graySrc()
-	if _, err := CropResize(src, nil, 48); !errors.Is(err, ErrNoTextBoxes) {
+	if _, _, err := CropResize(src, nil, 48); !errors.Is(err, ErrNoTextBoxes) {
 		t.Fatalf("err = %v, want ErrNoTextBoxes", err)
 	}
-	if _, err := CropResize(src, []Box{{X0: 0, Y0: 0, X1: 2, Y1: 2}}, 0); err == nil {
+	if _, _, err := CropResize(src, []Box{{X0: 0, Y0: 0, X1: 2, Y1: 2}}, 0); err == nil {
 		t.Fatal("expected error for recHeight 0")
 	}
-	if _, err := CropResize(image.Image{}, []Box{{X0: 0, Y0: 0, X1: 2, Y1: 2}}, 48); err == nil {
+	if _, _, err := CropResize(image.Image{}, []Box{{X0: 0, Y0: 0, X1: 2, Y1: 2}}, 48); err == nil {
 		t.Fatal("expected error for invalid source")
 	}
 }
@@ -131,7 +131,7 @@ func TestCropResizeClampsWideLine(t *testing.T) {
 	// 1000x4 line scaled to recHeight 48 gives w=12000, which must be
 	// clamped to MaxRecWidth instead of padding the batch to 12000.
 	src := image.Image{Width: 1000, Height: 4, Format: image.PixelRGB8, Pix: make([]uint8, 1000*4*3)}
-	tsr, err := CropResize(src, []Box{{X0: 0, Y0: 0, X1: 1000, Y1: 4}}, 48)
+	tsr, _, err := CropResize(src, []Box{{X0: 0, Y0: 0, X1: 1000, Y1: 4}}, 48)
 	if err != nil {
 		t.Fatalf("CropResize: %v", err)
 	}
@@ -153,9 +153,39 @@ func TestCropResizeBatchBudgetFailsEarly(t *testing.T) {
 		row, col := i/27, i%27
 		boxes = append(boxes, Box{X0: col * 600, Y0: row * 48, X1: col*600 + 600, Y1: row*48 + 48})
 	}
-	_, err := CropResize(src, boxes, 48)
+	_, _, err := CropResize(src, boxes, 48)
 	if err == nil {
 		t.Fatal("expected budget error for oversized batch")
 	}
 	t.Logf("budget error: %v", err)
+}
+
+func TestCropResizeReturnsOrderedClampedBoxes(t *testing.T) {
+	src := image.Image{Width: 100, Height: 50, Format: image.PixelRGB8, Pix: make([]byte, 100*50*3)}
+	// Unsorted input with an out-of-bounds negative edge: the returned
+	// boxes must be in batch-row order (top-to-bottom, left-to-right)
+	// and each must be the clamped source box.
+	boxes := []Box{
+		{X0: 50, Y0: 0, X1: 100, Y1: 10},
+		{X0: -5, Y0: 5, X1: 200, Y1: 15},
+	}
+	tsr, got, err := CropResize(src, boxes, 10)
+	if err != nil {
+		t.Fatalf("CropResize: %v", err)
+	}
+	if tsr.Shape[0] != 2 {
+		t.Fatalf("tensor rows = %d, want 2", tsr.Shape[0])
+	}
+	if len(got) != 2 {
+		t.Fatalf("len(boxes) = %d, want 2", len(got))
+	}
+	want := []Box{
+		{X0: 50, Y0: 0, X1: 100, Y1: 10},
+		{X0: 0, Y0: 5, X1: 100, Y1: 15},
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("box[%d] = %+v, want %+v", i, got[i], want[i])
+		}
+	}
 }

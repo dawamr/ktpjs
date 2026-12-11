@@ -16,17 +16,18 @@ type countingDetector struct {
 	calls int
 	err   error
 	out   Tensor
+	boxes []parser.Box
 }
 
-func (f *countingDetector) Detect(ctx context.Context, in Tensor) (Tensor, error) {
+func (f *countingDetector) Detect(ctx context.Context, in Tensor) (Tensor, []parser.Box, error) {
 	f.calls++
 	if f.err != nil {
-		return Tensor{}, f.err
+		return Tensor{}, nil, f.err
 	}
 	if f.out.Shape != nil {
-		return f.out, nil
+		return f.out, f.boxes, nil
 	}
-	return in, nil
+	return in, f.boxes, nil
 }
 
 // countingRecognizer counts calls and returns a configured tensor or error. A
@@ -52,13 +53,15 @@ func (f *countingRecognizer) Recognize(ctx context.Context, in Tensor) (Tensor, 
 
 // countingDecoder counts calls and returns configured text lines or error.
 type countingDecoder struct {
-	calls int
-	err   error
-	lines []parser.TextLine
+	calls    int
+	err      error
+	lines    []parser.TextLine
+	gotBoxes []parser.Box
 }
 
-func (f *countingDecoder) Decode(ctx context.Context, in Tensor) ([]parser.TextLine, error) {
+func (f *countingDecoder) Decode(ctx context.Context, in Tensor, boxes []parser.Box) ([]parser.TextLine, error) {
 	f.calls++
+	f.gotBoxes = boxes
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -293,4 +296,25 @@ func assertDocWarning(t *testing.T, result ktp.Result, code string) {
 		}
 	}
 	t.Errorf("warnings = %v, want a %s warning", result.Warnings, code)
+}
+
+func TestRunPassesDetectorBoxesToDecoder(t *testing.T) {
+	boxes := []parser.Box{
+		{X0: 0, Y0: 0, X1: 40, Y1: 10},
+		{X0: 0, Y0: 20, X1: 60, Y1: 30},
+	}
+	d := &countingDetector{boxes: boxes}
+	dec := &countingDecoder{lines: happyLines()}
+	p := newPipeline(d, &countingRecognizer{}, dec)
+
+	p.Run(context.Background(), validTensor())
+
+	if len(dec.gotBoxes) != len(boxes) {
+		t.Fatalf("decoder boxes = %v, want %v", dec.gotBoxes, boxes)
+	}
+	for i := range boxes {
+		if dec.gotBoxes[i] != boxes[i] {
+			t.Errorf("decoder box[%d] = %+v, want %+v", i, dec.gotBoxes[i], boxes[i])
+		}
+	}
 }

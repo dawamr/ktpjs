@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"math"
+
+	"ktp-ocr/internal/parser"
 )
 
 // Tensor is an unstable placeholder for the inference data exchange type.
@@ -40,9 +42,12 @@ func (t Tensor) Validate() error {
 
 // Detector is the document detection + alignment stage boundary. Only the
 // neural forward pass crosses this interface; pre/post-processing stays in Go.
-// Unstable placeholder, see ADR-0001.
+// Detect returns the recognition batch tensor plus the boxes that produced
+// each batch row, in the same order (row i <-> box i), so the decoder can
+// carry geometry into TextLine. A nil box slice means the source stage has
+// no geometry (legacy/fake). Unstable placeholder, see ADR-0001.
 type Detector interface {
-	Detect(ctx context.Context, in Tensor) (Tensor, error)
+	Detect(ctx context.Context, in Tensor) (Tensor, []parser.Box, error)
 }
 
 // Recognizer is the text recognition (CTC decode input) stage boundary.

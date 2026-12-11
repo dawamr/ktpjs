@@ -19,6 +19,17 @@ import (
 type TextLine struct {
 	Text       string
 	Confidence *float64
+	// Box is the line's geometry in image coordinates, attached by the
+	// decode stage when the detector supplied boxes. Nil when the source
+	// stage has no geometry (legacy/fake). The parser itself never reads
+	// it; it exists for the layout row-reconstruction stage.
+	Box *Box
+}
+
+// Box is an axis-aligned text-box rectangle in image coordinates: X0/Y0
+// inclusive min, X1/Y1 exclusive max.
+type Box struct {
+	X0, Y0, X1, Y1 int
 }
 
 // fieldLabel maps one recognized Indonesian label to the contract field it

@@ -99,9 +99,13 @@ func ktpInit(this js.Value, args []js.Value) interface{} {
 			reject.Invoke(js.ValueOf("ktp: already initialized (one instance per worker, no resurrection)"))
 			return
 		}
+		jsDet := &jsDetector{fn: detect, timeout: defaultRunnerTimeout}
 		pipelineConfig = &pipeline.Pipeline{
 			Detector: &detection.DBDetector{
-				Forward:   (&jsDetector{fn: detect, timeout: defaultRunnerTimeout}).Detect,
+				Forward: func(ctx context.Context, in pipeline.Tensor) (pipeline.Tensor, error) {
+					t, _, err := jsDet.Detect(ctx, in)
+					return t, err
+				},
 				Params:    detection.DefaultDBParams(),
 				RecHeight: 48,
 			},

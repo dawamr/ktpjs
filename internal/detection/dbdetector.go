@@ -7,6 +7,7 @@ import (
 	"math"
 
 	imgpkg "ktp-ocr/internal/image"
+	"ktp-ocr/internal/parser"
 	"ktp-ocr/internal/pipeline"
 )
 
@@ -42,19 +43,20 @@ type DBDetector struct {
 // (i.e. v -> 2v-1) before the forward call. The probability map is expected
 // back as [1,1,H,W] in the resized frame; Boxes maps boxes back to the
 // original coordinates. Zero boxes returns detection.ErrNoTextBoxes (via
-// Boxes and CropResize).
-func (d *DBDetector) Detect(ctx context.Context, in pipeline.Tensor) (pipeline.Tensor, error) {
+// Boxes and CropResize). The returned boxes are the sorted, clamped source
+// boxes in batch-row order (row i <-> box i).
+func (d *DBDetector) Detect(ctx context.Context, in pipeline.Tensor) (pipeline.Tensor, []parser.Box, error) {
 	if err := ctx.Err(); err != nil {
-		return pipeline.Tensor{}, err
+		return pipeline.Tensor{}, nil, err
 	}
 	if d.Forward == nil {
-		return pipeline.Tensor{}, errors.New("detection: DBDetector.Forward is nil")
+		return pipeline.Tensor{}, nil, errors.New("detection: DBDetector.Forward is nil")
 	}
 	if err := in.Validate(); err != nil {
-		return pipeline.Tensor{}, fmt.Errorf("detection: invalid input tensor: %w", err)
+		return pipeline.Tensor{}, nil, fmt.Errorf("detection: invalid input tensor: %w", err)
 	}
 	if len(in.Shape) != 3 {
-		return pipeline.Tensor{}, fmt.Errorf("detection: want shape [3,H,W], got %v", in.Shape)
+		return pipeline.Tensor{}, nil, fmt.Errorf("detection: want shape [3,H,W], got %v", in.Shape)
 	}
 	h, w := in.Shape[1], in.Shape[2]
 
@@ -64,7 +66,7 @@ func (d *DBDetector) Detect(ctx context.Context, in pipeline.Tensor) (pipeline.T
 		var err error
 		resized, err = resizeCHW(in, rh, rw)
 		if err != nil {
-			return pipeline.Tensor{}, fmt.Errorf("detection: resize input: %w", err)
+			return pipeline.Tensor{}, nil, fmt.Errorf("detection: resize input: %w", err)
 		}
 	}
 
@@ -74,19 +76,27 @@ func (d *DBDetector) Detect(ctx context.Context, in pipeline.Tensor) (pipeline.T
 	}
 	prob, err := d.Forward(ctx, pipeline.Tensor{Shape: []int{3, rh, rw}, Data: scaled})
 	if err != nil {
-		return pipeline.Tensor{}, err
+		return pipeline.Tensor{}, nil, err
 	}
 
 	// Boxes scales the prob-map coordinates back to the original frame.
 	src, err := tensorToRGB8(in)
 	if err != nil {
-		return pipeline.Tensor{}, err
+		return pipeline.Tensor{}, nil, err
 	}
 	boxes, err := Boxes(prob, w, h, d.Params)
 	if err != nil {
-		return pipeline.Tensor{}, err
+		return pipeline.Tensor{}, nil, err
 	}
-	return CropResize(src, boxes, d.RecHeight)
+	tsr, cropBoxes, err := CropResize(src, boxes, d.RecHeight)
+	if err != nil {
+		return pipeline.Tensor{}, nil, err
+	}
+	out := make([]parser.Box, len(cropBoxes))
+	for i, b := range cropBoxes {
+		out[i] = parser.Box(b)
+	}
+	return tsr, out, nil
 }
 
 // detResizeTarget returns the DB pre-processing target size for an h x w

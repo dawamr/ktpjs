@@ -18,25 +18,27 @@ const MaxRecWidth = 1280
 // CropResize crops each box from the RGB8 source, resizes to recHeight
 // keeping aspect, right-pads all crops in the batch to the same width,
 // normalizes (x/255 - 0.5) / 0.5, and returns [N,3,recHeight,W]. Boxes are
-// sorted top-to-bottom then left-to-right. Zero boxes is an error.
+// sorted top-to-bottom then left-to-right. Zero boxes is an error. The
+// returned box slice is the sorted, source-clamped box for each batch row
+// (row i <-> box i) so callers can carry geometry through recognition.
 //
 // Memory is bounded before allocation: each crop's target size is computed
 // from the box first and checked against a running byte budget
 // (imgpkg.MaxTotalBytes/4 of float32 elements) before the crop or resize
 // is allocated; a batch exceeding the budget fails early with an error.
 // Individual crop widths are capped at MaxRecWidth.
-func CropResize(src imgpkg.Image, boxes []Box, recHeight int) (pipeline.Tensor, error) {
+func CropResize(src imgpkg.Image, boxes []Box, recHeight int) (pipeline.Tensor, []Box, error) {
 	if err := src.Validate(); err != nil {
-		return pipeline.Tensor{}, fmt.Errorf("detection: crop-resize source invalid: %w", err)
+		return pipeline.Tensor{}, nil, fmt.Errorf("detection: crop-resize source invalid: %w", err)
 	}
 	if src.Format != imgpkg.PixelRGB8 {
-		return pipeline.Tensor{}, fmt.Errorf("detection: crop-resize requires rgb8, got %s", src.Format)
+		return pipeline.Tensor{}, nil, fmt.Errorf("detection: crop-resize requires rgb8, got %s", src.Format)
 	}
 	if len(boxes) == 0 {
-		return pipeline.Tensor{}, ErrNoTextBoxes
+		return pipeline.Tensor{}, nil, ErrNoTextBoxes
 	}
 	if recHeight <= 0 || recHeight > imgpkg.MaxDimension {
-		return pipeline.Tensor{}, fmt.Errorf("detection: invalid recognition height %d", recHeight)
+		return pipeline.Tensor{}, nil, fmt.Errorf("detection: invalid recognition height %d", recHeight)
 	}
 	// Boxes returned by Boxes are already sorted; the sort here is
 	// defensive for direct callers passing unsorted boxes and is
@@ -53,6 +55,7 @@ func CropResize(src imgpkg.Image, boxes []Box, recHeight int) (pipeline.Tensor, 
 	used := 0
 	crops := make([]imgpkg.Image, len(ordered))
 	widths := make([]int, len(ordered))
+	clamped := make([]Box, len(ordered))
 	maxWidth := 0
 	for i, box := range ordered {
 		// Clamp the box to the source the same way Crop does, and
@@ -61,8 +64,9 @@ func CropResize(src imgpkg.Image, boxes []Box, recHeight int) (pipeline.Tensor, 
 		y0 := max(box.Y0, 0)
 		x1 := min(box.X1, src.Width)
 		y1 := min(box.Y1, src.Height)
+		clamped[i] = Box{X0: x0, Y0: y0, X1: x1, Y1: y1}
 		if x0 >= x1 || y0 >= y1 {
-			return pipeline.Tensor{}, fmt.Errorf("detection: crop box %d %+v out of bounds for %dx%d", i, box, src.Width, src.Height)
+			return pipeline.Tensor{}, nil, fmt.Errorf("detection: crop box %d %+v out of bounds for %dx%d", i, box, src.Width, src.Height)
 		}
 		w := int(math.Round(float64(x1-x0) * float64(recHeight) / float64(y1-y0)))
 		if w < 1 {
@@ -73,15 +77,15 @@ func CropResize(src imgpkg.Image, boxes []Box, recHeight int) (pipeline.Tensor, 
 		}
 		need := w * recHeight * 3
 		if used > budget-need {
-			return pipeline.Tensor{}, fmt.Errorf("detection: crop %d (rec %dx%d) would exceed batch tensor budget %d elements", i, w, recHeight, budget)
+			return pipeline.Tensor{}, nil, fmt.Errorf("detection: crop %d (rec %dx%d) would exceed batch tensor budget %d elements", i, w, recHeight, budget)
 		}
 		crop, err := imgpkg.Crop(src, box)
 		if err != nil {
-			return pipeline.Tensor{}, fmt.Errorf("detection: crop box %d: %w", i, err)
+			return pipeline.Tensor{}, nil, fmt.Errorf("detection: crop box %d: %w", i, err)
 		}
 		resized, err := imgpkg.ResizeNearest(crop, w, recHeight)
 		if err != nil {
-			return pipeline.Tensor{}, fmt.Errorf("detection: resize crop %d: %w", i, err)
+			return pipeline.Tensor{}, nil, fmt.Errorf("detection: resize crop %d: %w", i, err)
 		}
 		crops[i] = resized
 		widths[i] = w
@@ -91,11 +95,11 @@ func CropResize(src imgpkg.Image, boxes []Box, recHeight int) (pipeline.Tensor, 
 		}
 	}
 	if len(ordered) > math.MaxInt/(3*recHeight*maxWidth) {
-		return pipeline.Tensor{}, fmt.Errorf("detection: batch tensor dimensions overflow")
+		return pipeline.Tensor{}, nil, fmt.Errorf("detection: batch tensor dimensions overflow")
 	}
 	total := len(ordered) * 3 * recHeight * maxWidth
 	if total > budget {
-		return pipeline.Tensor{}, fmt.Errorf("detection: batch tensor elements %d exceed budget %d", total, budget)
+		return pipeline.Tensor{}, nil, fmt.Errorf("detection: batch tensor elements %d exceed budget %d", total, budget)
 	}
 	data := make([]float32, total) // zero-initialized: padding stays 0.0
 	plane := recHeight * maxWidth
@@ -119,7 +123,7 @@ func CropResize(src imgpkg.Image, boxes []Box, recHeight int) (pipeline.Tensor, 
 	}
 	out := pipeline.Tensor{Shape: []int{len(ordered), 3, recHeight, maxWidth}, Data: data}
 	if err := out.Validate(); err != nil {
-		return pipeline.Tensor{}, fmt.Errorf("detection: crop-resize tensor invalid: %w", err)
+		return pipeline.Tensor{}, nil, fmt.Errorf("detection: crop-resize tensor invalid: %w", err)
 	}
-	return out, nil
+	return out, clamped, nil
 }

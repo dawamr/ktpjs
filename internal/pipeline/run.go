@@ -13,11 +13,13 @@ import (
 	"ktp-ocr/pkg/ktp"
 )
 
-// TextDecoder turns the recognizer output tensor into text lines. The
-// neural decode is out of scope until Phase 4; implementations before then
-// are fakes or explicit stubs.
+// TextDecoder turns the recognizer output tensor into text lines. It
+// receives the detector's boxes in batch-row order (nil when the source
+// stage has no geometry) and copies box i into TextLine i. The neural
+// decode is out of scope until Phase 4; implementations before then are
+// fakes or explicit stubs.
 type TextDecoder interface {
-	Decode(ctx context.Context, in Tensor) ([]parser.TextLine, error)
+	Decode(ctx context.Context, in Tensor, boxes []parser.Box) ([]parser.TextLine, error)
 }
 
 // Pipeline orchestrates tensor -> Detect -> Recognize -> Decode -> parse ->
@@ -57,7 +59,7 @@ func (p Pipeline) Run(ctx context.Context, in Tensor) ktp.Result {
 		}))
 	}
 
-	detected, err := p.Detector.Detect(ctx, in)
+	detected, boxes, err := p.Detector.Detect(ctx, in)
 	if err != nil {
 		return p.finish(start, p.detectorFailure(err))
 	}
@@ -65,7 +67,7 @@ func (p Pipeline) Run(ctx context.Context, in Tensor) ktp.Result {
 	if err != nil {
 		return p.finish(start, p.recognitionFailure(err))
 	}
-	lines, err := p.Decoder.Decode(ctx, recognized)
+	lines, err := p.Decoder.Decode(ctx, recognized, boxes)
 	if err != nil {
 		return p.finish(start, p.recognitionFailure(err))
 	}

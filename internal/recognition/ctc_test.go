@@ -2,6 +2,7 @@ package recognition
 
 import (
 	"context"
+	"errors"
 	"math"
 	"testing"
 
@@ -42,7 +43,7 @@ func TestCTCBlankRepeatCollapse(t *testing.T) {
 	d := newTestDecoder(t)
 	// [blank, A, A, blank, B] -> "AB"
 	in := logits(1, 5, 4, [][][]int{{{0, 0, 0, 0}, {1}, {1}, {0, 0, 0, 0}, {2}}})
-	lines, err := d.Decode(context.Background(), in)
+	lines, err := d.Decode(context.Background(), in, nil)
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
@@ -58,7 +59,7 @@ func TestCTCSpaceFinalLabelInsideText(t *testing.T) {
 	d := newTestDecoder(t)
 	// A, space, B -> "A B" (space is class 3, the final label)
 	in := logits(1, 3, 4, [][][]int{{{1}, {3}, {2}}})
-	lines, err := d.Decode(context.Background(), in)
+	lines, err := d.Decode(context.Background(), in, nil)
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
@@ -80,7 +81,7 @@ func TestCTCConfidenceMeanOfKeptFrames(t *testing.T) {
 		0, 0, 0, 0.7,
 	}
 	in := pipeline.Tensor{Shape: []int{1, 5, c}, Data: data}
-	lines, err := d.Decode(context.Background(), in)
+	lines, err := d.Decode(context.Background(), in, nil)
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
@@ -95,7 +96,7 @@ func TestCTCConfidenceMeanOfKeptFrames(t *testing.T) {
 func TestCTCAllBlankRowYieldsEmptyTextNilConfidence(t *testing.T) {
 	d := newTestDecoder(t)
 	in := logits(1, 3, 4, [][][]int{{{0}, {0}, {0}}})
-	lines, err := d.Decode(context.Background(), in)
+	lines, err := d.Decode(context.Background(), in, nil)
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
@@ -111,7 +112,7 @@ func TestCTCMultipleRowsPreserveOrder(t *testing.T) {
 	d := newTestDecoder(t)
 	// Row 0: A, B -> "AB". Row 1: B, A -> "BA".
 	in := logits(2, 2, 4, [][][]int{{{1}, {2}}, {{2}, {1}}})
-	lines, err := d.Decode(context.Background(), in)
+	lines, err := d.Decode(context.Background(), in, nil)
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
@@ -127,7 +128,7 @@ func TestCTCRepeatSeparatedByBlank(t *testing.T) {
 	d := newTestDecoder(t)
 	// A, blank, A -> "AA" (blank resets prev, so the repeat survives).
 	in := logits(1, 3, 4, [][][]int{{{1}, {0, 0, 0, 0}, {1}}})
-	lines, err := d.Decode(context.Background(), in)
+	lines, err := d.Decode(context.Background(), in, nil)
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
@@ -140,7 +141,7 @@ func TestCTCBlankIndexMustBeZero(t *testing.T) {
 	d := newTestDecoder(t)
 	d.BlankIndex = 1 // Labels[bestIdx-1] mapping only valid for blank class 0
 	in := logits(1, 2, 4, [][][]int{{{1}, {2}}})
-	if _, err := d.Decode(context.Background(), in); err == nil {
+	if _, err := d.Decode(context.Background(), in, nil); err == nil {
 		t.Fatal("BlankIndex=1: Decode succeeded, want error")
 	}
 }
@@ -166,7 +167,7 @@ func TestCTCCancelledMidDecode(t *testing.T) {
 	// must abort with an error instead of decoding.
 	in := logits(2, 2, 4, [][][]int{{{1}, {2}}, {{2}, {1}}})
 	ctx := &cancelAfterRow{Context: context.Background()}
-	if _, err := d.Decode(ctx, in); err == nil {
+	if _, err := d.Decode(ctx, in, nil); err == nil {
 		t.Fatal("ctx cancelled after row 1: Decode succeeded, want error")
 	}
 }
@@ -184,7 +185,7 @@ func TestCTCErrors(t *testing.T) {
 		{"C mismatch", logits(1, 2, 3, [][][]int{{{1}, {1}}})},
 	}
 	for _, tc := range cases {
-		if _, err := d.Decode(ctx, tc.in); err == nil {
+		if _, err := d.Decode(ctx, tc.in, nil); err == nil {
 			t.Errorf("%s: Decode succeeded, want error", tc.name)
 		}
 	}
@@ -192,7 +193,7 @@ func TestCTCErrors(t *testing.T) {
 	// Non-finite probability.
 	bad := logits(1, 1, 4, [][][]int{{{1}}})
 	bad.Data[1] = float32(math.NaN())
-	if _, err := d.Decode(ctx, bad); err == nil {
+	if _, err := d.Decode(ctx, bad, nil); err == nil {
 		t.Error("non-finite probability: Decode succeeded, want error")
 	}
 
@@ -200,7 +201,7 @@ func TestCTCErrors(t *testing.T) {
 	cctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	in := logits(1, 2, 4, [][][]int{{{1}, {2}}})
-	if _, err := d.Decode(cctx, in); err == nil {
+	if _, err := d.Decode(cctx, in, nil); err == nil {
 		t.Error("cancelled ctx: Decode succeeded, want error")
 	}
 }
@@ -231,3 +232,54 @@ func TestNewCTCDecoderValidation(t *testing.T) {
 // Compile-time check: the decoder satisfies the parser input contract by
 // producing parser.TextLine values.
 var _ = func() []parser.TextLine { return nil }
+
+func TestCTCDecodeAttachesBoxesInOrder(t *testing.T) {
+	d := newTestDecoder(t)
+	in := logits(2, 2, 4, [][][]int{
+		{{1}, {2}},
+		{{2}, {1}},
+	})
+	boxes := []parser.Box{
+		{X0: 0, Y0: 0, X1: 10, Y1: 5},
+		{X0: 0, Y0: 20, X1: 12, Y1: 25},
+	}
+	lines, err := d.Decode(context.Background(), in, boxes)
+	if err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	if len(lines) != 2 {
+		t.Fatalf("len(lines) = %d, want 2", len(lines))
+	}
+	for i := range boxes {
+		if lines[i].Box == nil {
+			t.Fatalf("line[%d].Box is nil, want %+v", i, boxes[i])
+		}
+		if *lines[i].Box != boxes[i] {
+			t.Errorf("line[%d].Box = %+v, want %+v", i, *lines[i].Box, boxes[i])
+		}
+	}
+}
+
+func TestCTCDecodeNilBoxesStayNil(t *testing.T) {
+	d := newTestDecoder(t)
+	in := logits(1, 1, 4, [][][]int{{{1}}})
+	lines, err := d.Decode(context.Background(), in, nil)
+	if err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	if lines[0].Box != nil {
+		t.Fatalf("Box = %+v, want nil for a legacy/fake source", *lines[0].Box)
+	}
+}
+
+func TestCTCDecodeBoxCountMismatch(t *testing.T) {
+	d := newTestDecoder(t)
+	in := logits(2, 1, 4, [][][]int{{{1}}, {{2}}})
+	_, err := d.Decode(context.Background(), in, []parser.Box{{X0: 0, Y0: 0, X1: 1, Y1: 1}})
+	if err == nil {
+		t.Fatal("mismatched box count accepted")
+	}
+	if !errors.Is(err, ErrBoxCountMismatch) {
+		t.Fatalf("err = %v, want ErrBoxCountMismatch", err)
+	}
+}

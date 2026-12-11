@@ -70,7 +70,7 @@ func TestDBDetectorDetectHappyPath(t *testing.T) {
 	h, w := 32, 64
 	ff := &fakeForward{prob: probWithRect(h, w, 4, 4, 60, 12)}
 	det := &DBDetector{Forward: ff.forward, Params: DefaultDBParams(), RecHeight: 48}
-	out, err := det.Detect(context.Background(), inputTensor(h, w, 4, 4, 60, 12))
+	out, _, err := det.Detect(context.Background(), inputTensor(h, w, 4, 4, 60, 12))
 	if err != nil {
 		t.Fatalf("Detect: %v", err)
 	}
@@ -86,7 +86,7 @@ func TestDBDetectorScalesInputToMinusOneOne(t *testing.T) {
 	h, w := 32, 32
 	ff := &fakeForward{prob: probWithRect(h, w, 2, 2, 30, 10)}
 	det := &DBDetector{Forward: ff.forward, Params: DefaultDBParams(), RecHeight: 48}
-	if _, err := det.Detect(context.Background(), inputTensor(h, w, 2, 2, 30, 10)); err != nil {
+	if _, _, err := det.Detect(context.Background(), inputTensor(h, w, 2, 2, 30, 10)); err != nil {
 		t.Fatalf("Detect: %v", err)
 	}
 	if ff.called != 1 {
@@ -101,7 +101,7 @@ func TestDBDetectorForwardErrorPropagates(t *testing.T) {
 	boom := errors.New("neural boom")
 	ff := &fakeForward{err: boom}
 	det := &DBDetector{Forward: ff.forward, Params: DefaultDBParams(), RecHeight: 48}
-	_, err := det.Detect(context.Background(), inputTensor(32, 32, 2, 2, 30, 10))
+	_, _, err := det.Detect(context.Background(), inputTensor(32, 32, 2, 2, 30, 10))
 	if !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want %v", err, boom)
 	}
@@ -112,7 +112,7 @@ func TestDBDetectorZeroBoxesReturnsErrNoTextBoxes(t *testing.T) {
 	// All-zero probability map: no components, no boxes.
 	ff := &fakeForward{prob: pipeline.Tensor{Shape: []int{1, 1, h, w}, Data: make([]float32, h*w)}}
 	det := &DBDetector{Forward: ff.forward, Params: DefaultDBParams(), RecHeight: 48}
-	_, err := det.Detect(context.Background(), inputTensor(h, w, 2, 2, 30, 10))
+	_, _, err := det.Detect(context.Background(), inputTensor(h, w, 2, 2, 30, 10))
 	if !errors.Is(err, ErrNoTextBoxes) {
 		t.Fatalf("err = %v, want ErrNoTextBoxes", err)
 	}
@@ -123,7 +123,7 @@ func TestDBDetectorCancelledContextSkipsForward(t *testing.T) {
 	cancel()
 	ff := &fakeForward{prob: probWithRect(32, 32, 2, 2, 30, 10)}
 	det := &DBDetector{Forward: ff.forward, Params: DefaultDBParams(), RecHeight: 48}
-	if _, err := det.Detect(ctx, inputTensor(32, 32, 2, 2, 30, 10)); !errors.Is(err, context.Canceled) {
+	if _, _, err := det.Detect(ctx, inputTensor(32, 32, 2, 2, 30, 10)); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 	if ff.called != 0 {
@@ -135,17 +135,17 @@ func TestDBDetectorRejectsMalformedInput(t *testing.T) {
 	ff := &fakeForward{prob: probWithRect(32, 32, 2, 2, 30, 10)}
 	det := &DBDetector{Forward: ff.forward, Params: DefaultDBParams(), RecHeight: 48}
 	bad := pipeline.Tensor{Shape: []int{4, 8}, Data: make([]float32, 32)}
-	if _, err := det.Detect(context.Background(), bad); err == nil {
+	if _, _, err := det.Detect(context.Background(), bad); err == nil {
 		t.Fatal("malformed shape accepted")
 	}
 	// Data length mismatch.
 	bad2 := pipeline.Tensor{Shape: []int{3, 8, 8}, Data: make([]float32, 10)}
-	if _, err := det.Detect(context.Background(), bad2); err == nil {
+	if _, _, err := det.Detect(context.Background(), bad2); err == nil {
 		t.Fatal("mismatched data length accepted")
 	}
 	// Nil forward.
 	detNil := &DBDetector{Params: DefaultDBParams(), RecHeight: 48}
-	if _, err := detNil.Detect(context.Background(), inputTensor(32, 32, 2, 2, 30, 10)); err == nil {
+	if _, _, err := detNil.Detect(context.Background(), inputTensor(32, 32, 2, 2, 30, 10)); err == nil {
 		t.Fatal("nil Forward accepted")
 	}
 }
@@ -154,7 +154,7 @@ func TestDBDetectorRecHeightPropagates(t *testing.T) {
 	h, w := 32, 64
 	ff := &fakeForward{prob: probWithRect(h, w, 4, 4, 60, 12)}
 	det := &DBDetector{Forward: ff.forward, Params: DefaultDBParams(), RecHeight: 32}
-	out, err := det.Detect(context.Background(), inputTensor(h, w, 4, 4, 60, 12))
+	out, _, err := det.Detect(context.Background(), inputTensor(h, w, 4, 4, 60, 12))
 	if err != nil {
 		t.Fatalf("Detect: %v", err)
 	}
@@ -219,7 +219,7 @@ func TestDBDetectorResizeBeforeForward(t *testing.T) {
 	h, w := 32, 64
 	ff := &fakeForward{prob: probWithRect(h, w, 4, 4, 60, 12)}
 	det := &DBDetector{Forward: ff.forward, Params: DefaultDBParams(), RecHeight: 48}
-	_, err := det.Detect(context.Background(), inputTensor(h, w, 4, 4, 60, 12))
+	_, _, err := det.Detect(context.Background(), inputTensor(h, w, 4, 4, 60, 12))
 	if err != nil {
 		t.Fatalf("Detect: %v", err)
 	}
@@ -227,7 +227,7 @@ func TestDBDetectorResizeBeforeForward(t *testing.T) {
 	// forward below.
 	cap := &capturingForward{prob: probWithRect(736, 1472, 64, 32, 1200, 96)}
 	det2 := &DBDetector{Forward: cap.forward, Params: DefaultDBParams(), RecHeight: 48}
-	if _, err := det2.Detect(context.Background(), inputTensor(h, w, 4, 4, 60, 12)); err != nil {
+	if _, _, err := det2.Detect(context.Background(), inputTensor(h, w, 4, 4, 60, 12)); err != nil {
 		t.Fatalf("Detect: %v", err)
 	}
 	if cap.gotShape[1] != 736 || cap.gotShape[2] != 1472 {
@@ -267,4 +267,25 @@ func (f *capturingForward) forward(_ context.Context, in pipeline.Tensor) (pipel
 		})
 	}
 	return f.prob, nil
+}
+
+func TestDBDetectorDetectReturnsCropBoxes(t *testing.T) {
+	h, w := 32, 64
+	ff := &fakeForward{prob: probWithRect(h, w, 4, 4, 60, 12)}
+	det := &DBDetector{Forward: ff.forward, Params: DefaultDBParams(), RecHeight: 48}
+	out, boxes, err := det.Detect(context.Background(), inputTensor(h, w, 4, 4, 60, 12))
+	if err != nil {
+		t.Fatalf("Detect: %v", err)
+	}
+	if len(boxes) != out.Shape[0] {
+		t.Fatalf("boxes = %d, tensor rows = %d, want equal", len(boxes), out.Shape[0])
+	}
+	if len(boxes) == 0 {
+		t.Fatal("no boxes returned")
+	}
+	for i, b := range boxes {
+		if b.X0 < 0 || b.Y0 < 0 || b.X1 > w || b.Y1 > h || b.X0 >= b.X1 || b.Y0 >= b.Y1 {
+			t.Errorf("box[%d] = %+v not clamped inside %dx%d", i, b, w, h)
+		}
+	}
 }

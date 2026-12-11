@@ -14,6 +14,11 @@ import (
 	"ktp-ocr/internal/pipeline"
 )
 
+// ErrBoxCountMismatch is returned when a non-empty box list does not have
+// exactly one box per batch row. The boxes must stay order-preserving and
+// aligned; a partial or reordered list is a caller bug, not a decode result.
+var ErrBoxCountMismatch = errors.New("recognition: box count does not match batch size")
+
 // CTCDecoder decodes recognizer output probabilities [N,T,C] into one
 // TextLine per batch row. BlankIndex is 0 for PP-OCR models; Labels is the
 // charset excluding blank, with space as the final label.
@@ -43,7 +48,14 @@ func NewCTCDecoder(labels []string) (CTCDecoder, error) {
 // collapse consecutive repeats; map the class through Labels[class-1].
 // Confidence is the mean of the kept frames' (non-blank) max probabilities.
 // A row with no kept frames yields TextLine{Text: "", Confidence: nil}.
-func (d CTCDecoder) Decode(ctx context.Context, in pipeline.Tensor) ([]parser.TextLine, error) {
+//
+// boxes is the optional detector geometry in batch-row order: when non-empty,
+// boxes[row] is copied into TextLine.Box unchanged (the CTC math is
+// unaffected). A nil/empty list leaves every Box nil (legacy/fake sources).
+// A non-empty list whose length is not N fails with ErrBoxCountMismatch.
+// The interface shape is plan decision (b): TextDecoder.Decode carries the
+// boxes; there is no separate DecodeBoxes entry point.
+func (d CTCDecoder) Decode(ctx context.Context, in pipeline.Tensor, boxes []parser.Box) ([]parser.TextLine, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("recognition: decode cancelled: %w", err)
 	}
@@ -54,6 +66,9 @@ func (d CTCDecoder) Decode(ctx context.Context, in pipeline.Tensor) ([]parser.Te
 		return nil, fmt.Errorf("recognition: want shape [N,T,C], got %v", in.Shape)
 	}
 	n, t, c := in.Shape[0], in.Shape[1], in.Shape[2]
+	if len(boxes) > 0 && len(boxes) != n {
+		return nil, fmt.Errorf("%w: boxes = %d, batch rows = %d", ErrBoxCountMismatch, len(boxes), n)
+	}
 	want := len(d.Labels) + 1
 	if c != want {
 		return nil, fmt.Errorf("recognition: classes = %d, want len(Labels)+1 = %d", c, want)
@@ -104,6 +119,10 @@ func (d CTCDecoder) Decode(ctx context.Context, in pipeline.Tensor) ([]parser.Te
 		if kept > 0 {
 			conf := confSum / float64(kept)
 			line.Confidence = &conf
+		}
+		if len(boxes) > 0 {
+			box := boxes[row] // copy, so the slice cannot be mutated through the line
+			line.Box = &box
 		}
 		out = append(out, line)
 	}

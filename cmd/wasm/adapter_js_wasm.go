@@ -14,6 +14,7 @@ import (
 	"syscall/js"
 	"time"
 
+	"ktp-ocr/internal/parser"
 	"ktp-ocr/internal/pipeline"
 )
 
@@ -39,8 +40,11 @@ type jsDetector struct {
 	timeout time.Duration
 }
 
-func (d *jsDetector) Detect(ctx context.Context, in pipeline.Tensor) (pipeline.Tensor, error) {
-	return callRunner(ctx, d.fn, d.timeout, in)
+func (d *jsDetector) Detect(ctx context.Context, in pipeline.Tensor) (pipeline.Tensor, []parser.Box, error) {
+	t, err := callRunner(ctx, d.fn, d.timeout, in)
+	// The JS runner crosses only tensors; geometry is produced Go-side by
+	// DBDetector (CropResize), so the adapter never supplies boxes.
+	return t, nil, err
 }
 
 // jsRecognizer implements pipeline.Recognizer over the JS recognize runner.
