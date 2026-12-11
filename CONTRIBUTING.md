@@ -1,7 +1,7 @@
 # Contributing
 
-Internal repository. Proprietary, see `LICENSE` (placeholder, license TBD,
-`docs/OPEN-DECISIONS.md` once it lands).
+Proyek open source di bawah Apache-2.0, lihat `LICENSE`. Kontribusi yang Anda
+kirim dilisensikan di bawah lisensi yang sama.
 
 ## Test-data policy
 

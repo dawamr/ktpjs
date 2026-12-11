@@ -150,6 +150,9 @@ yang hanya menjadi devDependency contoh dan tidak pernah disalin kodenya.
 
 ## 📝 Lisensi
 
-Saat ini **proprietary, untuk penggunaan internal**. Lisensi final belum
-ditentukan, lihat [`docs/OPEN-DECISIONS.md`](docs/OPEN-DECISIONS.md).
-Lisensi bobot model terpisah dan belum disetujui.
+Kode di repositori ini berlisensi [Apache-2.0](LICENSE).
+
+Model OCR **tidak** disertakan di repositori dan memiliki lisensi sendiri.
+Bobot PP-OCRv6 yang diunduh `scripts/fetch-models.mjs` belum disetujui
+lisensinya per berkas, jadi periksa [`docs/LICENSES.md`](docs/LICENSES.md) dan
+[`docs/MODEL-MANAGEMENT.md`](docs/MODEL-MANAGEMENT.md) sebelum memakainya.

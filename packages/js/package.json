@@ -2,6 +2,7 @@
   "name": "@internal/ktp-ocr",
   "version": "0.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "description": "Browser-local KTP OCR SDK: TypeScript surface over the Go/WASM core.",
   "exports": {
