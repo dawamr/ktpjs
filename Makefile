@@ -150,6 +150,17 @@ measure-ort: build-wasm build-js synthetic-fixtures
 	cd packages/js && ./node_modules/.bin/esbuild test/wasm-integration/ort-node-entry.ts --bundle --format=esm --platform=node --target=node26 --external:onnxruntime-web --outfile=test/wasm-integration/gen/ort-runner.mjs
 	$(NODE) packages/js/test/ort/measure.mjs
 	$(NODE) packages/js/test/ort/measure-browser-run.mjs
+# Task 8: LOCAL-ONLY parity harness. Runs ONLY on the owner's machine: reads
+# dummy-sample-ktp/ (must exist and be gitignored), runs our production wasm
+# pipeline and ktp-kit 0.4.2 on each image, prints counts and per-field
+# agreement categories only. Never in ci/test. Output: dist/parity/ (gitignored).
+# `--gate` (opt-in, appended via PARITY_ARGS) exits nonzero when ours < ktp-kit.
+.PHONY: parity-local
+parity-local: build-wasm
+	@if [ ! -f models/manifest.json ]; then echo "parity-local: models missing; run: node scripts/fetch-models.mjs"; exit 1; fi
+	mkdir -p packages/js/test/wasm-integration/gen
+	cd packages/js && ./node_modules/.bin/esbuild test/wasm-integration/ort-node-entry.ts --bundle --format=esm --platform=node --target=node26 --external:onnxruntime-web --outfile=test/wasm-integration/gen/ort-runner.mjs
+	KTP_MODELS=$(CURDIR)/models $(NODE) packages/js/test/parity/parity-local.mjs --samples-dir $(CURDIR)/dummy-sample-ktp $(PARITY_ARGS)
 .PHONY: clean
 clean:
 	rm -rf dist
