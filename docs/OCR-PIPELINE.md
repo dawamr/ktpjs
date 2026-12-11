@@ -77,6 +77,15 @@ already-recognized text lines; nothing in this repo reads text from an image.
 9. **ONNX Runtime Web.** Baseline single-threaded WASM; threads/SIMD/WebGPU
    optional and require cross-origin isolation, which is not assumed.
 
+## Evaluation harness (skeleton)
+
+`internal/eval` is a skeleton for the CER and field-exact-match harness: pure
+metrics (`FieldExactMatch`, `CER`, `Summary`), no dataset loader, no network.
+It runs only on explicitly authorized evaluation data later (directory layout
+and gold JSON schema in `internal/eval/README.md`). It must never be run on
+synthetic fixtures to produce an accuracy claim, and it never reads
+`dummy-sample-ktp/`. See also `internal/eval/README.md`.
+
 ## Failure semantics (contracted in Phase 1)
 
 - A failed field never fails the document; `partial` is a normal outcome.
