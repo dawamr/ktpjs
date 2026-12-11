@@ -22,3 +22,15 @@ Thumbs.db
 
 # Authorized local test images: never commit
 /dummy-sample-ktp/
+
+# Local-only tooling, agent state and scratch (never commit)
+.claude/
+.ghostex/
+.orca/
+.vscode/
+.idea/
+*.local
+*.pem
+*.key
+/wasm
+/scratch/
