@@ -1,64 +1,67 @@
-# Node wasm integration tests (production entry, plan Task 4)
+# Node ORT E2E (plan Task 6)
 
-Drives the **production** `cmd/wasm` entry (`dist/wasm/ktp-core.wasm`) in
-Node with the Go toolchain's `wasm_exec.js` and a deterministic fake JS
-inference runner (no real OCR, no models, no network). This is not the
-spike: the spike harness stays under `test/wasm-spike/`.
-
-## Run
+Drives the REAL pipeline end to end in Node: the built production
+`dist/wasm/ktp-core.wasm` (`__ktpInit`/`__ktpRecognize`), the ONNX Runtime
+Web runner (`packages/js/src/ortRunner.ts`, single-threaded WASM EP), the two
+manifest-verified PP-OCRv6 small models, and the rec charset extracted from
+the ONNX `character` metadata. Input: the deterministic synthetic fixture
+`dist/synthetic/ktp-clean.png` (fictitious `SINTETIS` values only;
+`dummy-sample-ktp/` is never read).
 
 ```sh
-make test-wasm
+make test-ort-node
 ```
 
-The target builds the artifact (`build-wasm`) and runs `node --test` over
-`wasm-integration.test.mjs` with env `KTP_WASM` and `KTP_WASM_EXEC`.
+The target builds the wasm, regenerates the fixtures, bundles the runner with
+esbuild into gitignored `gen/ort-runner.mjs`, and runs
+`node --test packages/js/test/wasm-integration/ort.test.mjs`. The model
+loader fetches over a local `127.0.0.1` HTTP server (same fetch path as the
+browser); ORT resolves its bundled wasm from the package's own `file:` URL
+(`ortWasmPath` is only set in the browser worker).
 
-Recorded environment (Task 4, 2026-12-10):
+## What the pipeline really returned (2026-12-11, Node 26.13.0, go1.25.1,
 
-- Go: `go1.25.1 darwin/arm64` (`go version`)
-- Node: `v26.13.0` (`node --version`)
-- Command: `make test-wasm`
+onnxruntime-web 1.26.0 WASM EP, fixture `ktp-clean.png`)
 
-## Layout
+`meta.status=partial`, `meta.modelVersion=pp-ocrv6-small-spike`,
+`meta.durationMs` ~3.2-3.5 s, no warnings. Detection found ALL 14 text lines
+(one rec batch of 14 crops), so every `missing` field below is a recognition
+text error on this 5x7 bitmap font (the label was misrecognized, so the
+parser ignored the line), not a detection miss.
 
-- `runner.mjs`: loads wasm + wasm_exec.js, installs the fake runner for one
-  scenario (`--scenario S`), prints one JSON report, exit 0 iff the scenario
-  checks pass. Also a `worker_threads` worker mode (`workerData: {scenario,
-  wasmPath, wasmExecPath, fixturePath}`) for the termination scenario.
-- `wasm-integration.test.mjs`: one node:test scenario per process, plus the
-  worker-termination test (terminate mid-call, parent survives, fresh worker
-  serves).
+| Field            | value                | raw                     | confidence | status  |
+| ---------------- | -------------------- | ----------------------- | ---------- | ------- |
+| nik              | null                 | null                    | null       | missing |
+| nama             | null                 | null                    | null       | missing |
+| tempatLahir      | SINTETIS. 01-01-1990 | " SINTETIS. 01-01-1990" | 0.9915     | ok      |
+| tanggalLahir     | null                 | null                    | null       | missing |
+| jenisKelamin     | LAKI-LAKI            | " LAKI-LAKI"            | 0.9733     | ok      |
+| alamat           | JL. SINTETIS NO. 1   | " JL. SINTETIS NO. 1"   | 0.9873     | ok      |
+| rtRw             | null                 | null                    | null       | missing |
+| kelurahan        | SINTETIS             | " SINTETIS"             | 0.9865     | ok      |
+| kecamatan        | SINTETIS             | " SINTETIS"             | 0.9803     | ok      |
+| agama            | null                 | null                    | null       | missing |
+| statusPerkawinan | BELUM MENIKAH        | " BELUM MENIKAH"        | 0.9890     | ok      |
+| pekerjaan        | PELAJAR MAHASISWA    | " PELAJAR MAHASISWA"    | 0.9876     | ok      |
+| kewarganegaraan  | null                 | null                    | null       | missing |
+| berlakuHingga    | SEUMUR HIDUP         | " SEUMUR HIDUP"         | 0.9735     | ok      |
 
-## Covered scenarios
+Honest caveats:
 
-- `success`: `__ktpInit` + one `__ktpRecognize` over the synthetic PNG
-  fixture `tests/fixtures/tiny.png` (8x12, generated, no identity data).
-  Result JSON parses; `meta.verification === "unverified"`; status
-  `partial`; all 14 contract fields present and `missing` (stub decoder);
-  `modelVersion` echoed.
-- `init-order`: `__ktpRecognize` before `__ktpInit` rejects with
-  "not initialized"; init then succeeds and recognize works.
-- `double-init`: second `__ktpInit` rejects "already initialized"
-  (one instance per worker, no resurrection).
-- `cancel`: a hanging detect call is abandoned by the bounded runner
-  timeout (`bridge: abandoned after timeout` in a `PIPELINE_FAILED`
-  result); the instance stays usable and the next recognize succeeds.
-  Phase 3 entry-level cancellation is abandonment-only (ADR-0001 rule 6).
-- `runner-reject`: JS runner rejection maps to `PIPELINE_FAILED` with the
-  cause in the warning message.
-- `malformed-shape`: runner resolves `{shape: {}}` -> controlled error
-  "malformed result: shape is not an array-like".
-- `malformed-rank`: runner resolves a rank-9 shape -> "malformed result:
-  shape rank 9 exceeds maximum 8".
-- `timeout-abandon`: never-settling runner promise is abandoned after the
-  bounded timeout; the call resolves a failed result, never hangs.
-- `worker-block` (worker mode): recognize in flight, parent terminates the
-  worker mid-call and survives; a fresh worker serves a clean call.
+- Regression gate, not accuracy: the test asserts the known 8-field set
+  (`alamat`, `berlakuHingga`, `jenisKelamin`, `kecamatan`, `kelurahan`,
+  `pekerjaan`, `statusPerkawinan`, `tempatLahir`) is `ok` on this fixture to
+  catch wiring regressions in the detect -> rec -> parse pipeline. It does
+  NOT assert the six currently-missing fields stay missing, and it is not an
+  accuracy measure. Synthetic-only evidence; no accuracy claim.
+- The comma in `TEMPAT/TGL LAHIR: SINTETIS, 01-01-1990` was read as a
+  period, so the place/date split produced no `tanggalLahir` value.
+- Digit-heavy lines (`NIK`, `RT/RW`) were detected but not parsed; their
+  labels or values were misrecognized (raw lines are not exposed by the
+  result contract, only per-field outcomes).
+- Scale experiments: glyph scale 4 -> 6 fields ok, scale 6 -> 5, scale 5
+  (default) -> 8. The fixture generator keeps scale 5.
+- The Go wasm runtime keeps the Node event loop alive; the test exits
+  explicitly after its assertions.
 
-## Scope and honesty
-
-- Fake inference runner only; `meta.verification` is always `unverified`;
-  no verdict wording; fields may be missing, that is normal.
-- Evidence boundary: Node 26 only. No browser coverage here (Task 6 covers
-  HeadlessChrome; Safari/Firefox untested anywhere in Phase 3).
+Raw report: `dist/ort-node/report.json` (gitignored).

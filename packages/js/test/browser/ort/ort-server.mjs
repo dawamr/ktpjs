@@ -1,26 +1,36 @@
-// Task 5 critical check: static server for the ORT worker browser smoke.
+// Task 6: static server for the ORT worker browser smoke.
 // Node built-ins only, binds 127.0.0.1, no network egress. Extends the
 // browser-core server pattern with two extra routes:
 //   /wasm/ort/*  -> onnxruntime-web 1.26.0 dist (self-hosted ORT assets)
 //   /models/*    -> repo models/detection + models/recognition ONNX files
+//   /config.json -> the wasm SHA-256 (from the actual dist/wasm build) so the
+//                  smoke can run with integrity: 'strict'
 // Every /wasm/ort/ request is logged (which glue variant ORT actually
 // requests is part of the evidence) and collected into the done report.
+
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../../../..');
-const ORT_DIST = path.join(
-  ROOT,
-  'node_modules',
-  '.pnpm',
-  'onnxruntime-web@1.26.0',
-  'node_modules',
-  'onnxruntime-web',
-  'dist',
-);
+// Resolve onnxruntime-web through packages/js's own dependency graph instead
+// of hardcoding a .pnpm store path. The package does not export its
+// package.json, so resolve its main entry and walk up to the package root.
+const jsRequire = createRequire(path.join(ROOT, 'packages', 'js', 'package.json'));
+const ortEntry = jsRequire.resolve('onnxruntime-web');
+let ortRoot = path.dirname(ortEntry);
+while (ortRoot !== path.dirname(ortRoot)) {
+  const pkg = path.join(ortRoot, 'package.json');
+  if (fs.existsSync(pkg) && JSON.parse(fs.readFileSync(pkg, 'utf8')).name === 'onnxruntime-web') {
+    break;
+  }
+  ortRoot = path.dirname(ortRoot);
+}
+const ORT_DIST = path.join(ortRoot, 'dist');
 const DIST = path.join(ROOT, 'dist', 'browser-ort');
 const RESULTS = path.join(DIST, 'ort-results.jsonl');
 const MIME = {
@@ -40,6 +50,9 @@ function resolvePath(urlPath) {
   if (urlPath.startsWith('/sdk/')) {
     return path.join(ROOT, 'packages', 'js', 'dist', path.basename(urlPath));
   }
+  if (urlPath.startsWith('/synthetic/')) {
+    return path.join(ROOT, 'dist', 'synthetic', path.basename(urlPath));
+  }
   if (urlPath.startsWith('/wasm/ort/')) {
     return path.join(ORT_DIST, path.basename(urlPath));
   }
@@ -48,10 +61,18 @@ function resolvePath(urlPath) {
   }
   if (urlPath.startsWith('/models/')) {
     const rel = urlPath.slice('/models/'.length);
+    if (rel === 'manifest.json') return path.join(ROOT, 'models', 'manifest.json');
     if (!/^[\w.-]+\/[\w.-]+$/.test(rel)) return null; // kind/file only
     return path.join(ROOT, 'models', rel);
   }
   return null;
+}
+/** Served at /config.json: the real SHA-256 of the built ktp-core.wasm so
+ * the browser smoke can run with integrity: 'strict'. */
+function wasmSha256() {
+  return createHash('sha256')
+    .update(fs.readFileSync(path.join(ROOT, 'dist', 'wasm', 'ktp-core.wasm')))
+    .digest('hex');
 }
 export function createServer() {
   fs.mkdirSync(DIST, { recursive: true });
@@ -91,6 +112,11 @@ export function createServer() {
     }
     if (url.pathname.startsWith('/wasm/ort/')) {
       state.ortRequests.push(url.pathname);
+    }
+    if (req.method === 'GET' && url.pathname === '/config.json') {
+      res.writeHead(200, { 'content-type': MIME['.json'], 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ wasmSha256: wasmSha256() }));
+      return;
     }
     const file = resolvePath(url.pathname);
     if (!file || !fs.existsSync(file)) {

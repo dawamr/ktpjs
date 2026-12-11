@@ -14,6 +14,7 @@ help:
 	@echo 'Targets: check lint test build build-js build-wasm build-native'
 	@echo '         test-wasm test-wasm-browser-core (Phase 3 production)'
 	@echo '         test-wasm-spike test-wasm-browser (spike, throwaway)'
+	@echo '         synthetic-fixtures test-ort-node test-ort-browser (Phase 4 spike)'
 	@echo '         ci audit licenses fmt clean distclean tools'
 
 $(GOLANGCI_LINT) $(GOVULNCHECK):
@@ -106,6 +107,27 @@ test-wasm-browser:
 	GOOS=js GOARCH=wasm $(GO) build -o dist/spike/ktp-spike.wasm ./cmd/wasm/spike
 	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" dist/spike/wasm_exec.js
 	$(NODE) packages/js/test/wasm-spike/browser-run.mjs
+# Task 6: deterministic synthetic KTP-layout fixtures (fictitious SINTETIS
+# values only; stdlib, built-in 5x7 font) into ignored dist/synthetic.
+.PHONY: synthetic-fixtures
+synthetic-fixtures:
+	$(GO) run ./cmd/synthgen -out dist/synthetic
+# Task 6: Node E2E over the REAL pipeline: built production wasm + ORT Web
+# runner (single-threaded WASM EP) + verified manifest models + the rec
+# charset from ONNX metadata, on the synthetic fixture. Exits nonzero unless
+# the result contract is valid and at least one field is ok.
+.PHONY: test-ort-node
+test-ort-node: build-wasm synthetic-fixtures
+	mkdir -p packages/js/test/wasm-integration/gen
+	cd packages/js && ./node_modules/.bin/esbuild test/wasm-integration/ort-node-entry.ts --bundle --format=esm --platform=node --target=node26 --external:onnxruntime-web --outfile=test/wasm-integration/gen/ort-runner.mjs
+	KTP_WASM=$(CURDIR)/dist/wasm/ktp-core.wasm KTP_WASM_EXEC=$(CURDIR)/dist/wasm/wasm_exec.js KTP_MODELS=$(CURDIR)/models KTP_SYNTH=$(CURDIR)/dist/synthetic $(NODE) --test packages/js/test/wasm-integration/ort.test.mjs
+# Task 6: HeadlessChrome E2E: the built SDK worker runs the REAL ORT pipeline
+# over the synthetic fixture in a real module worker. Evidence label:
+# HeadlessChrome only (Safari/Firefox untested).
+.PHONY: test-ort-browser
+test-ort-browser: build-wasm build-js synthetic-fixtures
+	mkdir -p dist/browser-ort
+	$(NODE) packages/js/test/browser/ort/ort-run.mjs
 .PHONY: clean
 clean:
 	rm -rf dist

@@ -14,5 +14,8 @@ Thumbs.db
 /native
 /dist
 
+# Generated ORT runner bundle for the Node E2E (make test-ort-node)
+/packages/js/test/wasm-integration/gen/
+
 # Authorized local test images: never commit
 /dummy-sample-ktp/

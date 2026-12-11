@@ -12,7 +12,12 @@ export interface OrtRunnerOptions {
   det: ModelSpec;
   rec: ModelSpec;
   modelPath: string;
-  ortWasmPath: string;
+  /**
+   * Self-hosted ORT wasm asset prefix. Empty/omitted leaves ORT's default
+   * resolution (used by the Node E2E, where ORT resolves its bundled wasm
+   * from the package's own file: URL; the browser worker always sets it).
+   */
+  ortWasmPath?: string;
   integrity: IntegrityMode;
   modelVersion: string;
 }
@@ -38,7 +43,13 @@ export interface InferenceRunner {
  */
 export async function createOrtRunner(options: OrtRunnerOptions): Promise<InferenceRunner> {
   env.wasm.numThreads = 1;
-  env.wasm.wasmPaths = options.ortWasmPath;
+  if (options.ortWasmPath) {
+    // Normalize: ORT joins `${wasmPaths}<asset>` directly, so a prefix
+    // without a trailing slash would corrupt the asset URL.
+    env.wasm.wasmPaths = options.ortWasmPath.endsWith('/')
+      ? options.ortWasmPath
+      : `${options.ortWasmPath}/`;
+  }
 
   const [detBytes, recBytes] = await Promise.all([
     loadModel(options.modelPath, 'detection', options.det, options.integrity),

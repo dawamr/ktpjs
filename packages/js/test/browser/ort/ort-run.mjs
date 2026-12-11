@@ -1,4 +1,4 @@
-// Task 5 critical check: unattended headless-Chrome driver for the ORT
+// Task 6: unattended headless-Chrome driver for the ORT
 // worker smoke. Reuses the browser-core launch pattern (already-installed
 // chrome-headless-shell; KTP_BROWSER_BIN overrides).
 import { spawn } from 'node:child_process';
