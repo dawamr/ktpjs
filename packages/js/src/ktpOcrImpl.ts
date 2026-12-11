@@ -104,8 +104,15 @@ export class KtpOcrImpl implements KtpOcr {
         wasmPath: this.wasmPath,
         integrity: this.integrityMode,
         sha256: this.sha256,
+        modelPath: this.options.modelPath,
+        models: this.options.models,
       });
-      const worker = new Worker(new URL('./worker.js', import.meta.url), { name });
+      // Module worker: the ORT glue loads via dynamic import(), which
+      // classic workers do not support (see worker.ts header comment).
+      const worker = new Worker(new URL('./worker.js', import.meta.url), {
+        name,
+        type: 'module',
+      });
       this.worker = worker;
       worker.onmessage = (event: MessageEvent) => this.onMessage(event.data);
       worker.onerror = () => this.onWorkerError();

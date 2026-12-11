@@ -8,8 +8,13 @@ export interface ModelSpec {
 
 /**
  * Fetches `${basePath}${kind}/${spec.file}` and, in strict mode, verifies its
- * SHA-256 with WebCrypto. The fetch uses `redirect: 'error'` so a compromised
- * host cannot bounce the request off-origin. Strict mode without an expected
+ * SHA-256 with WebCrypto. `spec.file` is a bare file name: it must not
+ * contain '/', '\' or '..' (path traversal / URL escape), and is rejected
+ * with KtpModelLoadError before any fetch. Even though it is expected to
+ * come from the app's own config, never from an untrusted source, it is
+ * interpolated into the URL path and is validated defensively. The fetch uses
+ * `redirect: 'error'` so a compromised host cannot bounce the request
+ * off-origin. Strict mode without an expected
  * hash is an init error (never a silent pass); a mismatch is a fail-closed
  * integrity error; `off` skips the check.
  */
@@ -19,6 +24,11 @@ export async function loadModel(
   spec: ModelSpec,
   mode: IntegrityMode,
 ): Promise<ArrayBuffer> {
+  if (spec.file.includes('/') || spec.file.includes('\\') || spec.file.includes('..')) {
+    throw new KtpModelLoadError(
+      `modelLoader: ${kind} spec.file ${JSON.stringify(spec.file)} must be a bare file name (no '/', '\\\\' or '..')`,
+    );
+  }
   const url = `${basePath}${kind}/${spec.file}`;
   let response: Response;
   try {

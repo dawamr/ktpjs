@@ -27,6 +27,7 @@ const mock = vi.hoisted(() => {
   class MockSession {
     inputNames = ['x'];
     outputNames = ['fetch_name_0'];
+    outputMetadata: Array<{ shape: Array<number | string> }> = [{ shape: [1, 2, 18710] }];
     released = false;
     constructor() {
       sessions.push(this);
@@ -139,6 +140,20 @@ describe('createOrtRunner', () => {
     ).rejects.toMatchObject({ code: 'INTEGRITY' });
     expect(mock.created).toHaveLength(0);
   });
+
+  it('releases the det session when rec session creation fails', async () => {
+    mockModelFetch();
+    const realCreate = mock.MockSession.create.bind(mock.MockSession);
+    let calls = 0;
+    vi.spyOn(mock.MockSession, 'create').mockImplementation(async (buffer, opts) => {
+      calls += 1;
+      if (calls === 2) throw new Error('rec session boom');
+      return realCreate(buffer as ArrayBuffer, opts);
+    });
+    await expect(createRunner()).rejects.toThrow('rec session boom');
+    expect(mock.sessions).toHaveLength(1);
+    expect(mock.sessions[0]?.released).toBe(true);
+  });
 });
 
 describe('detect', () => {
@@ -151,7 +166,10 @@ describe('detect', () => {
       return Promise.resolve({ fetch_name_0: output([1, 1, 64, 64], new Float32Array(64 * 64)) });
     });
     const runner = await createRunner();
-    const out = await runner.detect({ shape: [3, 64, 64], data: float32(0.5) });
+    const out = await runner.detect({
+      shape: [3, 64, 64],
+      data: new Uint8Array(new Float32Array(3 * 64 * 64).buffer),
+    });
     expect(fedDims).toEqual([1, 3, 64, 64]);
     expect(out.shape).toEqual([1, 1, 64, 64]);
     expect(out.data.byteLength).toBe(64 * 64 * 4);
@@ -165,6 +183,25 @@ describe('detect', () => {
     const runner = await createRunner();
     await expect(runner.detect({ shape: [3, 64, 64], data: float32(0.5) })).rejects.toBeInstanceOf(
       KtpRecognitionError,
+    );
+  });
+
+  it('rejects a payload byteLength that does not match dims', async () => {
+    mockModelFetch();
+    const runner = await createRunner();
+    // [3,2,2] = 12 floats = 48 bytes, but only 4 bytes given.
+    await expect(runner.detect({ shape: [3, 2, 2], data: float32(0.5) })).rejects.toThrow(
+      /byteLength 4 does not match 12 float32 values/,
+    );
+  });
+
+  it('rejects a non-4-byte-aligned payload', async () => {
+    mockModelFetch();
+    const runner = await createRunner();
+    const buf = new ArrayBuffer(4 + 48);
+    const misaligned = new Uint8Array(buf, 2, 48);
+    await expect(runner.detect({ shape: [3, 2, 2], data: misaligned })).rejects.toThrow(
+      /byteOffset 2 is not 4-byte aligned/,
     );
   });
 });
@@ -181,7 +218,10 @@ describe('recognize', () => {
       });
     });
     const runner = await createRunner();
-    const out = await runner.recognize({ shape: [2, 3, 48, 40], data: float32(0.1) });
+    const out = await runner.recognize({
+      shape: [2, 3, 48, 40],
+      data: new Uint8Array(new Float32Array(2 * 3 * 48 * 40).buffer),
+    });
     expect(fedDims).toEqual([2, 3, 48, 40]);
     expect(out.shape).toEqual([2, 5, 18710]);
     expect(out.data.byteLength).toBe(2 * 5 * 18710 * 4);

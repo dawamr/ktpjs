@@ -20,6 +20,8 @@ export interface OrtRunnerOptions {
 export interface InferenceRunner {
   detect(payload: RunnerPayload): Promise<RunnerPayload>;
   recognize(payload: RunnerPayload): Promise<RunnerPayload>;
+  /** Last dim of the rec model output ([N,T,C]): the class count C. */
+  recOutputDim: number;
   dispose(): Promise<void>;
 }
 
@@ -58,11 +60,27 @@ export async function createOrtRunner(options: OrtRunnerOptions): Promise<Infere
     payload: RunnerPayload,
     dims: number[],
   ): Promise<RunnerPayload> {
-    const input = new Tensor(
-      'float32',
-      new Float32Array(payload.data.buffer, payload.data.byteOffset, payload.data.byteLength / 4),
-      dims,
-    );
+    const floatCount = dims.reduce((acc, d) => acc * d, 1);
+    if (payload.data.byteLength !== floatCount * 4) {
+      throw new KtpRecognitionError(
+        `ortRunner: payload byteLength ${payload.data.byteLength} does not match ${floatCount} float32 values for dims [${dims.join(',')}]`,
+      );
+    }
+    if (payload.data.byteOffset % 4 !== 0) {
+      throw new KtpRecognitionError(
+        `ortRunner: payload byteOffset ${payload.data.byteOffset} is not 4-byte aligned`,
+      );
+    }
+    let input: Tensor;
+    try {
+      input = new Tensor(
+        'float32',
+        new Float32Array(payload.data.buffer, payload.data.byteOffset, payload.data.byteLength / 4),
+        dims,
+      );
+    } catch (cause) {
+      throw new KtpRecognitionError(`ortRunner: invalid input tensor: ${String(cause)}`);
+    }
     const feeds: Record<string, Tensor> = { x: input };
     let outputs: Record<string, Tensor>;
     try {
@@ -86,7 +104,18 @@ export async function createOrtRunner(options: OrtRunnerOptions): Promise<Infere
     };
   }
 
+  const meta = recSession.outputMetadata?.[0];
+  const recOutputDimRaw = meta && 'shape' in meta ? meta.shape.at(-1) : undefined;
+  const recOutputDim = Number(recOutputDimRaw);
+  if (!Number.isInteger(recOutputDim) || recOutputDim <= 0) {
+    await detSession.release();
+    await recSession.release();
+    throw new KtpRecognitionError(
+      `ortRunner: cannot determine rec output class count from shape [${String(recOutputDimRaw)}]`,
+    );
+  }
   return {
+    recOutputDim,
     async detect(payload: RunnerPayload): Promise<RunnerPayload> {
       if (payload.shape.length !== 3) {
         throw new KtpRecognitionError(

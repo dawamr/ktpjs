@@ -1,8 +1,10 @@
 //go:build js && wasm
 
-// Production JS runner adapter (Phase 3, rewritten from the spike concept
-// per the seven ADR-0001 addendum rules): implements pipeline.Detector and
-// pipeline.Recognizer over JS-provided runner functions.
+// Production JS runner adapter (Phase 4, rewritten from the spike concept
+// per the seven ADR-0001 addendum rules): implements the pipeline stage
+// boundaries over JS-provided runner functions. jsDetector is used as the
+// DBDetector's ForwardFunc (only the neural det forward crosses into JS);
+// jsRecognizer is the pipeline Recognizer.
 package main
 
 import (
@@ -12,7 +14,6 @@ import (
 	"syscall/js"
 	"time"
 
-	"ktp-ocr/internal/parser"
 	"ktp-ocr/internal/pipeline"
 )
 
@@ -50,15 +51,6 @@ type jsRecognizer struct {
 
 func (r *jsRecognizer) Recognize(ctx context.Context, in pipeline.Tensor) (pipeline.Tensor, error) {
 	return callRunner(ctx, r.fn, r.timeout, in)
-}
-
-// stubDecoder is the honest Phase 3 text decoder: it returns no lines, so
-// every field is missing and the result is partial. PHASE 4 REPLACEMENT
-// POINT: the neural CTC decode replaces this type.
-type stubDecoder struct{}
-
-func (stubDecoder) Decode(context.Context, pipeline.Tensor) ([]parser.TextLine, error) {
-	return nil, nil
 }
 
 // callRunner converts the tensor to a JS payload, invokes the runner, awaits

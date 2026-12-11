@@ -1,0 +1,132 @@
+// Task 5 critical check: static server for the ORT worker browser smoke.
+// Node built-ins only, binds 127.0.0.1, no network egress. Extends the
+// browser-core server pattern with two extra routes:
+//   /wasm/ort/*  -> onnxruntime-web 1.26.0 dist (self-hosted ORT assets)
+//   /models/*    -> repo models/detection + models/recognition ONNX files
+// Every /wasm/ort/ request is logged (which glue variant ORT actually
+// requests is part of the evidence) and collected into the done report.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '../../../../..');
+const ORT_DIST = path.join(
+  ROOT,
+  'node_modules',
+  '.pnpm',
+  'onnxruntime-web@1.26.0',
+  'node_modules',
+  'onnxruntime-web',
+  'dist',
+);
+const DIST = path.join(ROOT, 'dist', 'browser-ort');
+const RESULTS = path.join(DIST, 'ort-results.jsonl');
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+};
+function resolvePath(urlPath) {
+  const routes = {
+    '/index.html': path.join(HERE, 'ort.html'),
+    '/ort-worker.mjs': path.join(HERE, 'ort-worker.mjs'),
+  };
+  if (routes[urlPath]) return routes[urlPath];
+  if (urlPath.startsWith('/sdk/')) {
+    return path.join(ROOT, 'packages', 'js', 'dist', path.basename(urlPath));
+  }
+  if (urlPath.startsWith('/wasm/ort/')) {
+    return path.join(ORT_DIST, path.basename(urlPath));
+  }
+  if (urlPath.startsWith('/wasm/')) {
+    return path.join(ROOT, 'dist', 'wasm', path.basename(urlPath));
+  }
+  if (urlPath.startsWith('/models/')) {
+    const rel = urlPath.slice('/models/'.length);
+    if (!/^[\w.-]+\/[\w.-]+$/.test(rel)) return null; // kind/file only
+    return path.join(ROOT, 'models', rel);
+  }
+  return null;
+}
+export function createServer() {
+  fs.mkdirSync(DIST, { recursive: true });
+  fs.writeFileSync(RESULTS, '');
+  const state = { results: [], done: null, waiters: [], ortRequests: [] };
+  function settleDone(payload) {
+    state.done = payload;
+    for (const w of state.waiters.splice(0)) w(payload);
+  }
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    if (req.method === 'POST' && url.pathname === '/report') {
+      let body = '';
+      req.on('data', (c) => {
+        body += c;
+        if (body.length > 4 << 20) req.destroy();
+      });
+      req.on('end', () => {
+        let payload;
+        try {
+          payload = JSON.parse(body);
+        } catch {
+          res.writeHead(400).end('bad json');
+          return;
+        }
+        fs.appendFileSync(RESULTS, `${JSON.stringify(payload)}\n`);
+        if (payload.type === 'done') settleDone(payload);
+        else state.results.push(payload);
+        res.writeHead(204).end();
+      });
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/results') {
+      res.writeHead(200, { 'content-type': MIME['.json'] });
+      res.end(JSON.stringify({ done: state.done, results: state.results }));
+      return;
+    }
+    if (url.pathname.startsWith('/wasm/ort/')) {
+      state.ortRequests.push(url.pathname);
+    }
+    const file = resolvePath(url.pathname);
+    if (!file || !fs.existsSync(file)) {
+      res.writeHead(404).end(`not found: ${url.pathname}`);
+      return;
+    }
+    res.writeHead(200, {
+      'content-type': MIME[path.extname(file)] ?? 'application/octet-stream',
+      'cache-control': 'no-store',
+    });
+    fs.createReadStream(file).pipe(res);
+  });
+  return {
+    server,
+    results: state.results,
+    ortRequests: state.ortRequests,
+    waitForDone(timeoutMs) {
+      if (state.done) return Promise.resolve(state.done);
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error(`browser run did not finish within ${timeoutMs}ms`)),
+          timeoutMs,
+        );
+        state.waiters.push((p) => {
+          clearTimeout(timer);
+          resolve(p);
+        });
+      });
+    },
+    listen(port = 0) {
+      return new Promise((resolve) => {
+        server.listen(port, '127.0.0.1', () => resolve(server.address().port));
+      });
+    },
+    close() {
+      return new Promise((resolve) => server.close(() => resolve()));
+    },
+  };
+}

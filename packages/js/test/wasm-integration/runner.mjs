@@ -28,7 +28,26 @@ function payload(shape, values) {
   return { shape, data: new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength) };
 }
 
-const okPayload = () => payload([4], [1, 2, 3, 4]);
+// The fake satisfies the REAL pipeline contract so the Go stages run end to
+// end: detect returns a [1,1,H,W] probability map with one high-probability
+// rectangle; recognize returns an all-blank [N,T,C] CTC output
+// (C = len(labels)+1 = 5) so every field stays missing and the result stays
+// partial.
+const FAKE_CLASSES = 5; // fake charset 'A\nB\nC\n ' + blank class 0
+function okDetectPayload(shape) {
+  const [, h, w] = shape;
+  const f32 = new Float32Array(h * w);
+  for (let y = Math.max(1, h >> 3); y < h - (h >> 3); y++) {
+    for (let x = Math.max(1, w >> 3); x < w - (w >> 3); x++) {
+      f32[y * w + x] = 0.9;
+    }
+  }
+  return payload([1, 1, h, w], f32);
+}
+function okRecognizePayload(shape) {
+  const [n, , , w] = shape;
+  return payload([n, w, FAKE_CLASSES], new Float32Array(n * w * FAKE_CLASSES)); // all blank
+}
 
 // makeRunner(scenario) returns the {detect, recognize} fakes. Call counters
 // let one scenario mix a broken first call with a working second call.
@@ -36,7 +55,7 @@ function makeRunner(scenario, hooks = {}) {
   const counts = { detect: 0, recognize: 0 };
   const hang = () => new Promise(() => {}); // never settles (abandonment probe)
 
-  const detect = (_input, _signal) => {
+  const detect = (input, _signal) => {
     counts.detect++;
     hooks.onDetect?.(counts.detect);
     if (scenario === 'runner-reject') {
@@ -53,11 +72,11 @@ function makeRunner(scenario, hooks = {}) {
     if ((scenario === 'cancel' && counts.detect === 1) || scenario === 'worker-block')
       return hang();
     if (scenario === 'timeout-abandon') return hang();
-    return Promise.resolve(okPayload());
+    return Promise.resolve(okDetectPayload(input.shape));
   };
-  const recognize = (_input, _signal) => {
+  const recognize = (input, _signal) => {
     counts.recognize++;
-    return Promise.resolve(okPayload());
+    return Promise.resolve(okRecognizePayload(input.shape));
   };
   return { detect, recognize, counts };
 }
@@ -104,7 +123,7 @@ async function runScenario(scenario, wasmPath, wasmExecPath, fixturePath) {
       // invokes it, then the worker reports ready and stays alive until
       // the parent terminates it mid-call.
       await loadGo(wasmPath, wasmExecPath);
-      await globalThis.__ktpInit({ ...runner, modelVersion: 'task4-fake' });
+      await globalThis.__ktpInit({ ...runner, charset: 'A\nB\nC\n ', modelVersion: 'task4-fake' });
       const firstDetect = new Promise((resolve) => {
         detectStarted = resolve;
       });
@@ -135,13 +154,13 @@ async function runScenario(scenario, wasmPath, wasmExecPath, fixturePath) {
 
     await loadGo(wasmPath, wasmExecPath);
     const t0 = performance.now();
-    await globalThis.__ktpInit({ ...runner, modelVersion: 'task4-fake' });
+    await globalThis.__ktpInit({ ...runner, charset: 'A\nB\nC\n ', modelVersion: 'task4-fake' });
     report.initMs = Math.round(performance.now() - t0);
 
     if (scenario === 'double-init') {
       let secondError = null;
       try {
-        await globalThis.__ktpInit({ ...runner, modelVersion: 'again' });
+        await globalThis.__ktpInit({ ...runner, charset: 'A\nB\nC\n ', modelVersion: 'again' });
       } catch (e) {
         secondError = e;
       }

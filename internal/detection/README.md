@@ -26,7 +26,11 @@ detector output, plus recognition crop preparation.
   wider than `MaxRecWidth` (1280) after scaling is clamped to that width,
   so one wide line cannot pad the whole batch to its width. Padding is
   0.0: PaddleOCR pads the already-normalized recognition tensor with
-  zeros (gray 127.5 pre-normalization), not black.
+  zeros (gray 127.5 pre-normalization), not black — verified against
+  RapidOCR v3.10.0 `ch_ppocr_rec/main.py` `resize_norm_img` (padding is
+  applied after normalization; see `docs/research/phase4-model-candidates.md`,
+  "Preprocessing verified from source"). Channel order in the output
+  tensor is B,G,R to match the upstream BGR preprocessing.
 
 Spike scope: axis-aligned boxes only; rotated boxes are out of scope. The
 `Box` type is re-exported from `internal/image`. No external Go dependency.

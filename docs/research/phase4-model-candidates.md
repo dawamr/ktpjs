@@ -70,6 +70,7 @@ no standalone model LICENSE was found; legal sign-off still owner-needed.]**
   source `rapidocr/ch_ppocr_det/utils.py`):** resize so `min(h, w)` is at
   least `limit_side_len` (default 736, `min` mode), round H/W to multiples of
   32; normalize `(x/255 - 0.5) / 0.5` (mean=std=0.5), CHW, batch dim added.
+  See "Preprocessing verified from source" below for exact refs.
 - **Postprocessing (DB):** threshold the prob map at `thresh` (default 0.3),
   find contours, per-box score vs `box_thresh` (RapidOCR default 0.5),
   unclip polygons by `unclip_ratio` (RapidOCR default 1.6; PaddleOCR classic
@@ -176,6 +177,77 @@ set, not KTP]:** det Hmean: PP-OCRv5 mobile 79.0, PP-OCRv4 mobile 63.8,
 - **Tesseract LSTM (Apache-2.0):** no ONNX execution path in ORT Web.
   Rejected.
 - **PaddleOCR-VL / PP-DocBee (VLM, GB-scale):** rejected, size.
+
+## 1e. Preprocessing verified from source (2026-12-11)
+
+Fetched with `curl` from RapidOCR tag `v3.10.0` (raw.githubusercontent.com).
+This section supersedes the earlier "per RapidOCR implementation, verified"
+wording above: those statements were correct, but channel order was missing
+and the code did not implement the det resize. Corrections to the earlier
+text: none of the numeric values were wrong; the missing piece was channel
+order (BGR) and the det resize spec was not implemented in our Go code.
+
+Det (`python/rapidocr/ch_ppocr_det/utils.py`):
+
+- `DetPreProcess.__init__` (lines 43-58): default `mean = [0.5,0.5,0.5]`,
+  `std = [0.5,0.5,0.5]`, scale `1/255`; `limit_side_len=736`,
+  `limit_type="min"`.
+- `DetPreProcess.resize` (lines 76-110): if `min(h, w) < limit_side_len`,
+  ratio = `limit_side_len / min(h, w)`; else ratio = 1.0. Then
+  `resize_h = round(h*ratio/32)*32`, `resize_w = round(w*ratio/32)*32`
+  (both >= 32), and a bilinear (`cv2.resize` default INTER_LINEAR) resize to
+  that size. There is no max-side cap inside the det preprocess (the
+  `min_side_len`/`max_side_len` 30/2000 caps in `config.yaml` Global are a
+  separate input-image gate in the main pipeline, not the det resize).
+- `normalize` (lines 70-71): `(x/255 - mean)/std` per element, i.e.
+  `(x/255 - 0.5)/0.5`; `permute` (73-74) to CHW.
+- Config values (det): `python/rapidocr/config.yaml` lines 141-144:
+  `limit_side_len: 736`, `limit_type: min`, `std/mean: [0.5,0.5,0.5]`.
+- `ch_ppocr_det/main.py` `TextDetector.__call__` (lines 49-68): the prob map
+  is postprocessed with `ori_img_shape` = the _original_ H/W, so boxes are
+  mapped from the resized frame back to original coordinates.
+
+Rec (`python/rapidocr/ch_ppocr_rec/main.py`):
+
+- `resize_norm_img` (lines 162-183): `img_width = int(48 * max_wh_ratio)`;
+  `resized_w = ceil(48 * w/h)`, capped at that `img_width`; bilinear resize
+  to `(resized_w, 48)`; `x/255 - 0.5` then `/0.5`; transpose to CHW; pad
+  right with zeros to `img_width` **after** normalization (padding value
+  0.0, i.e. gray 127.5 pre-normalization). Batch width = max of the batch's
+  ratios (lines 115-129).
+
+Channel order (both det and rec): **BGR**.
+
+- `python/rapidocr/utils/load_image.py` `LoadImage.convert_img` (lines
+  128-152): every input is converted to BGR — `str`/`Path`/`bytes`/PIL
+  inputs go through `cv2.cvtColor(..., COLOR_RGB2BGR)`; `np.ndarray`
+  inputs are assumed to already be BGR. The whole pipeline (det preprocess,
+  crop, rec preprocess) therefore operates on BGR planes, and `permute`
+  (det) / `transpose((2,0,1))` (rec) put B,G,R as planes 0,1,2.
+- Because mean=std=0.5 is per-channel symmetric, an RGB/BGR swap produces
+  no error anywhere, only silently degraded accuracy. Our Go code was
+  feeding RGB planes; it now feeds BGR to match upstream
+  (`internal/image/tensor.go` NormalizeBGR/ToTensor, plane order B,G,R;
+  `internal/detection/dbdetector.go` tensorToRGB8 converts BGR planes back
+  to the internal RGB8 image; `internal/detection/crop.go` CropResize
+  emits B,G,R planes for the rec tensor).
+- The model's own `inference.yml` (modelscope `PP-OCRv6_det_small.onnx`
+  etc.) carries no preprocessing spec — preprocessing lives in the
+  RapidOCR python sources above, not in the ONNX metadata.
+
+What our code now does to match (`internal/detection/dbdetector.go`):
+
+- `detResizeTarget`: min side < 736 -> upscale to 736; both sides rounded
+  to multiples of 32 (min 32); bilinear `resizeCHW` (pixel-center mapping,
+  matching cv2.INTER_LINEAR) before the forward; `Boxes` already maps the
+  prob-map coordinates back to the original frame.
+- Mean/std stay `(x/255-0.5)/0.5` (0.5/0.5, per channel), CHW.
+- Rec crop/resize: height 48, aspect-kept width, right-pad with 0.0 after
+  normalization (matches upstream; see `internal/detection/crop.go`).
+
+Not verified empirically: we did not run the ONNX models on a synthetic
+text image to compare RGB vs BGR outputs; the BGR conclusion is from
+source reading only. No accuracy claim is made.
 
 ## 2. How ktp-kit approaches it (reference only, not copied)
 

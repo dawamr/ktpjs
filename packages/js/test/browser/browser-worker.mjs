@@ -239,6 +239,7 @@ async function terminateMidCallFreshWorker() {
   const blob = await fetchFixtureBlob();
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const worker = new Worker(WORKER_URL, {
+    type: 'module',
     name: JSON.stringify({ wasmPath: WASM_PATH, integrity: 'off' }),
   });
   const ready = await new Promise((resolve, reject) => {

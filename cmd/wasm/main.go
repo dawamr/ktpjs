@@ -1,16 +1,17 @@
 //go:build js && wasm
 
 // Command wasm is the browser adapter entry point built with
-// GOOS=js GOARCH=wasm (Phase 3). Go owns the pipeline (approach B,
+// GOOS=js GOARCH=wasm (Phase 4 spike). Go owns the pipeline (approach B,
 // ADR-0001): this is the only package that touches syscall/js, and it
-// exposes exactly one Promise-returning API to JS plus a config hook:
+// exposes exactly one Promise-returning API plus a config hook:
 //
-//	__ktpInit({ detect: fn, recognize: fn, modelVersion: string }) -> Promise<void>
+//	__ktpInit({ detect: fn, recognize: fn, charset: string, modelVersion: string }) -> Promise<void>
 //	__ktpRecognize(pngOrJpegBytes: Uint8Array) -> Promise<string /* ktp.Result JSON */>
 //
-// The inference runner is a fake JS function in Phase 3 (no real OCR
-// models, no ONNX Runtime Web). The pipeline is built once at __ktpInit
-// with the adapter's jsDetector/jsRecognizer and the stubDecoder; one WASM
+// charset is the newline-separated rec labels excluding blank (the worker
+// extracts them from the ONNX metadata and appends the final space label).
+// The pipeline is built once at __ktpInit: detection.DBDetector over the JS
+// det forward, the JS rec forward, and the recognition.CTCDecoder; one WASM
 // instance per worker, no resurrection (ADR-0001 addendum rule 7).
 package main
 
@@ -20,12 +21,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"syscall/js"
 	"time"
 
+	"ktp-ocr/internal/detection"
 	"ktp-ocr/internal/image"
 	"ktp-ocr/internal/pipeline"
+	"ktp-ocr/internal/recognition"
 	"ktp-ocr/pkg/ktp"
 )
 
@@ -78,6 +82,16 @@ func ktpInit(this js.Value, args []js.Value) interface{} {
 		if mv := cfg.Get("modelVersion"); mv.Type() == js.TypeString {
 			modelVersion = mv.String()
 		}
+		charset := ""
+		if cs := cfg.Get("charset"); cs.Type() == js.TypeString {
+			charset = cs.String()
+		}
+		labels := parseCharset(charset)
+		decoder, err := recognition.NewCTCDecoder(labels)
+		if err != nil {
+			reject.Invoke(js.ValueOf(fmt.Sprintf("ktp: __ktpInit charset: %v", err)))
+			return
+		}
 
 		mu.Lock()
 		defer mu.Unlock()
@@ -86,13 +100,30 @@ func ktpInit(this js.Value, args []js.Value) interface{} {
 			return
 		}
 		pipelineConfig = &pipeline.Pipeline{
-			Detector:     &jsDetector{fn: detect, timeout: defaultRunnerTimeout},
+			Detector: &detection.DBDetector{
+				Forward:   (&jsDetector{fn: detect, timeout: defaultRunnerTimeout}).Detect,
+				Params:    detection.DefaultDBParams(),
+				RecHeight: 48,
+			},
 			Recognizer:   &jsRecognizer{fn: recognize, timeout: defaultRunnerTimeout},
-			Decoder:      stubDecoder{},
+			Decoder:      decoder,
 			ModelVersion: modelVersion,
 		}
 		resolve.Invoke()
 	})
+}
+
+// parseCharset splits the newline-separated rec labels (excluding blank) and
+// drops empty segments so a trailing newline does not produce an empty label.
+func parseCharset(charset string) []string {
+	segments := strings.Split(charset, "\n")
+	labels := make([]string, 0, len(segments))
+	for _, s := range segments {
+		if s != "" {
+			labels = append(labels, s)
+		}
+	}
+	return labels
 }
 
 // ktpRecognize runs image.Decode -> ToTensor -> pipeline.Run over the

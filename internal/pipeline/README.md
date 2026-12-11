@@ -21,11 +21,12 @@ points this way on purpose):
 - success: `parser.ParseLines` output with `validation.AddNIKConsistencyWarnings`
   applied; `meta.status` is `partial` unless every field is ok (`complete`).
 
-`meta.durationMs` is measured inside `Run`Status: implemented in Phase 3 over the stage interfaces, with a fake
-inference runner and an explicit `stubDecoder` (no neural decode until
-Phase 4); partial extraction only, no verdicts. Evidence: Go-native tests
-and Node/headless-Chrome integration through `cmd/wasm`; Safari/Firefox
-untested.
-; `meta.verification` is forced to
-`unverified` by `MarshalJSON`. No real OCR model exists until Phase 4: stages
-are fakes or explicit stubs.
+`meta.durationMs` is measured inside `Run`; `meta.verification` is forced to
+`unverified` by `MarshalJSON`. Phase 4 adds the real OCR path: the JS worker
+selects an ONNX Runtime Web runner (`runnerSelection.ts`) when `config.models`
+is present (PP-OCRv6 small det + rec, charset from the rec ONNX `character`
+metadata); otherwise the legacy fake runner is used (synthetic echo, no
+accuracy). Status: implemented in Phase 3 over the stage interfaces, Phase 4
+adds the real model path; partial extraction only, no verdicts. Evidence:
+Go-native tests and Node/headless-Chrome integration through `cmd/wasm`;
+Safari/Firefox untested.

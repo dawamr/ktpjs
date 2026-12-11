@@ -12,6 +12,7 @@ class FakeWorker {
   }
   url: URL | string;
   name: string;
+  options: WorkerOptions | undefined;
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: unknown) => void) | null = null;
   terminated = false;
@@ -25,6 +26,7 @@ class FakeWorker {
   constructor(url: URL | string, options?: WorkerOptions) {
     this.url = url;
     this.name = options?.name ?? '';
+    this.options = options;
     FakeWorker.instances.push(this);
   }
   postMessage(msg: unknown, transfer?: Transferable[]) {
@@ -77,6 +79,26 @@ describe('createKtpOCR', () => {
     expect(initConfig(worker).wasmPath).toBe('/assets/wasm/');
     expect(typeof ocr.recognize).toBe('function');
     expect(typeof ocr.dispose).toBe('function');
+  });
+
+  it('spawns an ESM module worker carrying modelPath and models in the name', async () => {
+    const models = {
+      det: { file: 'det.onnx', sha256: 'a'.repeat(64) },
+      rec: { file: 'rec.onnx', sha256: 'b'.repeat(64) },
+    };
+    await readyOcr({ models });
+    const worker = lastWorker();
+    expect(worker.options?.type).toBe('module');
+    const config = initConfig(worker);
+    expect(config.modelPath).toBe('/models/');
+    expect(config.models).toEqual(models);
+  });
+
+  it('omits models from the worker name on the legacy fake path', async () => {
+    await readyOcr();
+    const config = initConfig(lastWorker());
+    expect(config.models).toBeUndefined();
+    expect(config.modelPath).toBe('/models/');
   });
 
   it('rejects worker: false with KtpInitError and never spawns a worker', async () => {

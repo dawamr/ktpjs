@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Task 5 critical check: ORT worker smoke page. Imports the BUILT SDK from
+     /sdk/index.js; the module worker loads ORT assets self-hosted from
+     /wasm/ort/ and the ONNX models from /models/. Results are POSTed to
+     /report and rendered below. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KTP SDK ORT worker smoke</title>
+<style>
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 2rem; max-width: 70rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #bbb; padding: 4px 8px; text-align: left; vertical-align: top; }
+  td.status { font-weight: 700; white-space: nowrap; }
+  .PASS { color: #0a7d22; } .FAIL, .ERROR, .TIMEOUT { color: #b00020; }
+  pre { background: #f4f4f4; padding: 8px; overflow-x: auto; max-height: 24em; }
+</style>
+</head>
+<body>
+<h1>KTP SDK: ORT worker smoke (production build, real models)</h1>
+<p id="progress">idle</p>
+<table id="results"><thead><tr><th>probe</th><th>status</th><th>elapsed ms</th><th>report / error</th></tr></thead><tbody></tbody></table>
+<pre id="log"></pre>
+<script type="module" src="ort-worker.mjs"></script>
+</body>
+</html>

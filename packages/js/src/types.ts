@@ -90,6 +90,31 @@ export interface KtpOcrOptions {
   wasmPath?: string;
   /** Optional SHA-256 (hex) of `ktp-core.wasm` for the WebCrypto integrity check. */
   wasmIntegrity?: { sha256?: string };
+  /**
+   * Real inference (ONNX Runtime Web, Phase 4 spike). When present, the
+   * worker loads these models, extracts the rec charset from the ONNX
+   * metadata, and runs the real pipeline. When absent, the legacy fake
+   * runner is used (synthetic echo, no models, no accuracy).
+   */
+  models?: KtpModels;
+}
+
+/** A single model file: same-domain file name plus its expected SHA-256. */
+export interface KtpModelSpec {
+  /** File name under `${modelPath}detection/` or `${modelPath}recognition/`. */
+  file: string;
+  /** SHA-256 (hex) of the ONNX file; strict mode fails closed on mismatch. */
+  sha256: string;
+}
+
+/** Model configuration for the ORT worker path. */
+export interface KtpModels {
+  det: KtpModelSpec;
+  rec: KtpModelSpec;
+  /** Base path of the self-hosted ORT wasm assets. Default: `${wasmPath}ort/`. */
+  ortWasmPath?: string;
+  /** Echoed into `result.meta.modelVersion`. Default: `pp-ocrv6-small-spike`. */
+  modelVersion?: string;
 }
 
 /** Image inputs accepted by recognize(). */

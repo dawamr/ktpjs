@@ -92,4 +92,21 @@ describe('loadModel', () => {
       loadModel('/models/', 'detection', { file: 'det.onnx', sha256: 'f'.repeat(64) }, 'off'),
     ).resolves.toBeDefined();
   });
+
+  it.each([
+    '../det.onnx',
+    'a/../det.onnx',
+    'sub/dir/det.onnx',
+    '..\\det.onnx',
+    'sub\\det.onnx',
+    '/etc/passwd',
+    'C:\\det.onnx',
+  ])('rejects spec.file with path traversal %j before any fetch', async (file) => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch);
+    await expect(
+      loadModel('/models/', 'detection', { file, sha256: 'a'.repeat(64) }, 'off'),
+    ).rejects.toMatchObject({ code: 'MODEL_LOAD' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

@@ -6,23 +6,23 @@ Not imported by native code.
 
 ## Layout
 
-| File                 | Build tag    | Role                                                                   |
-| -------------------- | ------------ | ---------------------------------------------------------------------- |
-| `main.go`            | `js && wasm` | Entry point: `__ktpInit` / `__ktpRecognize` Promise API                |
-| `bridge.go`          | untagged     | Pure bridge helpers: error mapping, malformed/abandoned classification |
-| `bridge_js_wasm.go`  | `js && wasm` | `awaitPromise`: promise bridge, shape validation, bounded timeout      |
-| `adapter.go`         | untagged     | Pure tensor payload helpers: byte<->float32, `buildTensor` validation  |
-| `adapter_js_wasm.go` | `js && wasm` | `jsDetector`/`jsRecognizer` over a JS runner + `stubDecoder`           |
-| `*_native_test.go`   | untagged     | Native tests for the pure helpers (no `syscall/js`)                    |
+| File                 | Build tag    | Role                                                                    |
+| -------------------- | ------------ | ----------------------------------------------------------------------- |
+| `main.go`            | `js && wasm` | Entry point: `__ktpInit` / `__ktpRecognize` Promise API                 |
+| `bridge.go`          | untagged     | Pure bridge helpers: error mapping, malformed/abandoned classification  |
+| `bridge_js_wasm.go`  | `js && wasm` | `awaitPromise`: promise bridge, shape validation, bounded timeout       |
+| `adapter.go`         | untagged     | Pure tensor payload helpers: byte<->float32, `buildTensor` validation   |
+| `adapter_js_wasm.go` | `js && wasm` | `jsDetector` (DBDetector `ForwardFunc`)/`jsRecognizer` over a JS runner |
+| `*_native_test.go`   | untagged     | Native tests for the pure helpers (no `syscall/js`)                     |
 
 The pure helpers live in untagged files so `go test ./...` exercises them
 natively, mirroring the spike's split; `syscall/js` stays confined to the
 tagged files.
 
-## JS protocol (Phase 3)
+## JS protocol (Phase 4)
 
 ```js
-__ktpInit({ detect: fn, recognize: fn, modelVersion: string }) -> Promise<void>
+__ktpInit({ detect: fn, recognize: fn, charset: string, modelVersion: string }) -> Promise<void>
 __ktpRecognize(pngOrJpegBytes: Uint8Array) -> Promise<string /* ktp.Result JSON */>
 ```
 
@@ -30,16 +30,34 @@ __ktpRecognize(pngOrJpegBytes: Uint8Array) -> Promise<string /* ktp.Result JSON 
   `{ shape: number[], data: Uint8Array }` (little-endian float32 bytes). A
   runner declaring a second parameter also receives an `AbortSignal` tied to
   the Go ctx (cooperative cancellation; abandonment is still the rule).
-- The inference runner is a fake/mock in Phase 3. No real OCR model, no ONNX
-  Runtime Web, no network at runtime.
+
+- `charset` is the newline-separated rec labels excluding blank (blank is
+  class 0 and excluded); the worker extracts them from the rec ONNX
+  `character` metadata and appends the final space label. Empty segments are
+  dropped so a trailing newline does not produce an empty label. A charset
+  that fails `recognition.NewCTCDecoder` rejects `__ktpInit`.
+
+- The real pipeline is built once at `__ktpInit`:
+  `detection.DBDetector` (DB normalize, neural det forward via the JS
+  runner, `Boxes`, `CropResize` at RecHeight 48), `jsRecognizer`, and
+  `recognition.CTCDecoder`. Only the neural forward passes cross into JS;
+  boxes, crops, and the CTC decode stay in Go. The legacy fake runner
+  (no models, synthetic echo, all fields missing) is selected by the JS
+  worker (`runnerSelection.ts`) when `config.models` is absent; when
+  `models` is present, the ORT runner is selected with the rec ONNX
+  `character` metadata as the charset (validated against the rec output
+  dim, space appended last when missing).
+
 - `__ktpRecognize` rejects only when the instance is not initialized or the
   call is abandoned by timeout (30 s); un-decodable input resolves with a
   `ktp.Result` whose `meta.status` is `failed` and whose single warning code
   is `UNSUPPORTED_INPUT`.
+
 - The pipeline is built once at `__ktpInit` and cannot be replaced: one WASM
   instance per worker, no resurrection (ADR-0001 addendum rule 7).
-- `stubDecoder` returns no lines until the Phase 4 neural decode lands, so
-  every field is honestly missing (`meta.status: "partial"`).
+
+- Zero detected boxes resolve a `failed` document (`ErrNoTextBoxes`): a
+  page with no text region is a failed document, not empty success.
 
 ## ADR-0001 addendum rules (all enforced here)
 

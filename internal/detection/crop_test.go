@@ -51,11 +51,11 @@ func TestCropResizeNormalization(t *testing.T) {
 		idx  int
 		want float32
 	}{
-		{0, want(255)}, // R plane, (0,0)
-		{1, want(255)}, // R plane, (0,1)
+		{0, want(128)}, // B plane, (0,0)
+		{1, want(128)}, // B plane, (0,1)
 		{4, want(0)},   // G plane, (0,0)
 		{5, want(0)},   // G plane, (0,1)
-		{8, want(128)}, // B plane, (0,0)
+		{8, want(255)}, // R plane, (0,0)
 	}
 	for _, c := range cases {
 		if tsr.Data[c.idx] != c.want {

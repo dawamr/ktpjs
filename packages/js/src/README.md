@@ -3,17 +3,18 @@ TypeScript SDK source: `createKtpOCR`, `initialize`, `recognize`, `dispose`, inp
 Phase 3 layout:
 
 - `createKtpOCR.ts`: public constructor; `new KtpOcrImpl(options).initialize()`.
-- `ktpOcrImpl.ts`: the one `KtpOcr` implementation (classic Web Worker, pending-promise map, exactly-once settlement, `AbortSignal` -> `cancel` message with abandon semantics, `dispose()` terminates and rejects pending; init-settled abort listeners are removed so a post-ready abort cannot kill the worker; a worker crash terminates the worker and makes the instance unusable).
-- `worker.ts`: classic worker entry; `importScripts(wasm_exec.js)` (executed before the integrity check and outside its scope), integrity-checked WASM fetch (`redirect: 'error'`), `__ktpInit` with the Phase 3 fake runner, serves the protocol; concurrent second `init` is ignored.
+- `ktpOcrImpl.ts`: the one `KtpOcr` implementation (ESM module Web Worker, pending-promise map, exactly-once settlement, `AbortSignal` -> `cancel` message with abandon semantics, `dispose()` terminates and rejects pending; init-settled abort listeners are removed so a post-ready abort cannot kill the worker; a worker crash terminates the worker and makes the instance unusable).
+- `worker.ts`: ESM module worker entry; dynamic `import(wasm_exec.js)` (module workers have no `importScripts`; executed before the integrity check and outside its scope), integrity-checked WASM fetch (`redirect: 'error'`), runner selection (`models` option present -> ONNX Runtime Web; absent -> legacy fake), serves the protocol; concurrent second `init` is ignored.
+- `runnerSelection.ts`: runner selection and charset handling. With `models`, the rec ONNX `character` metadata is extracted (`onnxMetadata.ts`), the final space label is appended when missing, and `len(labels) + 1 === recOutputDim` is enforced fail-closed (`KtpModelLoadError` -> worker init `MODEL_LOAD`); without `models`, the legacy fake runner (synthetic echo, all fields missing) is used.
 - `protocol.ts`: typed worker messages plus runtime guards.
 - `normalizeInput.ts`: File/Blob/ImageBitmap/HTMLCanvasElement -> ImageData (zero-size, >12 Mpixel (`MAX_IMAGE_PIXELS`), SVG by MIME/extension/content sniff, context-less and tainted canvases rejected; created ImageBitmaps are closed after use).
 - `wasmLoader.ts`: fetch (`redirect: 'error'`) + optional WebCrypto SHA-256 (`strict` fail-closed; strict without a hash is an init error; `off` skips).
 - `types.ts`: options/result contract; `errors.ts`: error hierarchy.
 
 Build (`pnpm --filter @internal/ktp-ocr run build`)
-Phase 4 spike status: `ortRunner.ts` + `modelLoader.ts` exist and are unit
-tested (mocked ORT/fetch), but `worker.ts` still uses the Phase 3 fake runner;
-the ORT wiring lands in Task 5. No accuracy claim.
+: `tsc -p tsconfig.build.json` emits declarations, then esbuild bundles `dist/worker.js` and `dist/index.js` as self-contained ESM (platform browser), so `new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })` resolves to a loadable module worker and native-ESM consumers need no bundler config. The worker is ESM (not a classic IIFE) because the ORT wasm glue is loaded with a dynamic `import()`, which classic workers do not support; ORT assets are self-hosted from `${wasmPath}ort/` (default `ort-wasm-simd-threaded.jsep.{mjs,wasm}`).
+
+Status and evidence boundary (Phase 3): the inference runner is a fake
 (Phase 3 fake, same semantics as the Node integration fake); there are no
 real OCR models and no ONNX Runtime Web. Extraction is partial only: the
 Go-side decoder stub returns no text lines, so every field is `missing`
@@ -21,4 +22,9 @@ Go-side decoder stub returns no text lines, so every field is `missing`
 Worker mode is the only mode. Evidence is Node plus headless-Chrome Worker
 only; Safari/Firefox untested (see `../test/browser/README.md`).
 
-: `tsc -p tsconfig.build.json` emits declarations, then esbuild bundles `dist/worker.js` as a self-contained classic script (IIFE, platform browser) and `dist/index.js` as bundled ESM, so `new Worker(new URL('./worker.js', import.meta.url))` resolves to a loadable classic worker and native-ESM consumers need no bundler config.
+Phase 4 spike status: the ORT path is wired (`models` option ->
+`createOrtRunner`, charset extracted from the rec ONNX metadata and
+validated against the model's output class count, real Go pipeline: DB
+postprocess, crop/resize, CTC decode). ORT Web 1.26 has no public custom
+model metadata API, so the charset is parsed from the verified ONNX bytes
+themselves (`onnxMetadata.ts`). No accuracy claim: synthetic evidence only.

@@ -106,7 +106,10 @@ func CropResize(src imgpkg.Image, boxes []Box, recHeight int) (pipeline.Tensor, 
 				dst := n*3*plane + y*maxWidth + x
 				for c := 0; c < 3; c++ {
 					v := float32(crop.Pix[pixel+c]) / 255
-					data[dst+c*plane] = (v - 0.5) / 0.5
+					// Upstream rec models are fed BGR (cv2-loaded);
+					// plane order B,G,R. See
+					// docs/research/phase4-model-candidates.md.
+					data[dst+(2-c)*plane] = (v - 0.5) / 0.5
 				}
 			}
 		}

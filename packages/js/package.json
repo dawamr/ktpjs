@@ -18,7 +18,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json && esbuild dist/worker.js --bundle --format=iife --platform=browser --target=es2020 --allow-overwrite --outfile=dist/worker.js && esbuild dist/index.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/index.js"
+    "build": "tsc -p tsconfig.build.json && esbuild dist/worker.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/worker.js && esbuild dist/index.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/index.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

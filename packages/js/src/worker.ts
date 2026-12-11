@@ -1,28 +1,37 @@
 import { KtpInitError, KtpIntegrityError } from './errors';
 import { parseWorkerInbound, type WorkerInboundMessage } from './protocol';
-import type { KtpResult } from './types';
+import { selectRunner } from './runnerSelection';
+import type { KtpModels, KtpResult } from './types';
 import { loadWasm, resolveIntegrityMode } from './wasmLoader';
 
 /**
- * Classic Web Worker entry (Phase 3). Constructed with `name` carrying the
- * worker config as JSON: `{ wasmPath, integrity, sha256 }`. The worker:
- *   1. importScripts the Go `wasm_exec.js` glue from `${wasmPath}` (note:
- *      executed BEFORE the wasm integrity check and therefore outside the
- *      integrity scope, which covers `ktp-core.wasm` only),
+ * ESM module worker entry (Phase 4). Constructed with `name` carrying the
+ * worker config as JSON: `{ wasmPath, integrity, sha256, modelPath?, models? }`.
+ * The worker:
+ *   1. dynamically imports the Go `wasm_exec.js` glue from `${wasmPath}`
+ *      (module workers have no importScripts; the glue only sets
+ *      `globalThis.Go`, so it loads cleanly as a module; note: executed
+ *      BEFORE the wasm integrity check and therefore outside the integrity
+ *      scope, which covers `ktp-core.wasm` only),
  *   2. fetches and integrity-checks `ktp-core.wasm` (wasmLoader,
  *      `redirect: 'error'` so the fetch cannot bounce off-origin),
- *   3. instantiates the Go instance and calls `__ktpInit` with the
- *      PHASE 3 FAKE runner (same semantics as the Node integration fake:
- *      synthetic detect/recognize Promises that echo the tensor payload),
+ *   3. instantiates the Go instance and calls `__ktpInit` with the runner
+ *      chosen by runnerSelection.ts: ONNX Runtime Web (real inference,
+ *      validated charset) when `config.models` is present, otherwise the
+ *      legacy fake runner (synthetic echo, no models, no accuracy),
  *   4. serves the worker protocol (protocol.ts).
  * One WASM instance per worker, no resurrection (ADR-0001 rule 7).
+ *
+ * The worker is built as an ESM module (not a classic IIFE): the ORT glue is
+ * loaded with a dynamic `import()`, which classic workers do not support;
+ * the build emits `dist/worker.js` as ESM and the main thread spawns it with
+ * `{ type: 'module' }`.
  */
 
 interface WorkerSelf {
   name: string;
   postMessage(message: unknown, transfer?: Transferable[]): void;
   onmessage: ((event: MessageEvent) => void) | null;
-  importScripts(...urls: string[]): void;
   close(): void;
 }
 const workerSelf = self as unknown as WorkerSelf;
@@ -32,35 +41,9 @@ interface GoWasm {
   run(instance: WebAssembly.Instance): void;
 }
 
-interface RunnerPayload {
-  shape: number[];
-  data: Uint8Array;
-}
-
-/**
- * PHASE 4 REPLACEMENT POINT: the real inference runner (ONNX Runtime Web)
- * replaces this echo. The fake doubles the float32 payload bytes so the
- * pipeline has real work, then returns a fresh Uint8Array.
- */
-function fakeRunner(payload: RunnerPayload): Promise<RunnerPayload> {
-  const f32 = new Float32Array(
-    payload.data.buffer,
-    payload.data.byteOffset,
-    payload.data.byteLength >> 2,
-  );
-  const out = new Float32Array(f32.length);
-  for (let i = 0; i < f32.length; i++) out[i] = (f32[i] ?? 0) * 2;
-  return Promise.resolve({ shape: payload.shape, data: new Uint8Array(out.buffer) });
-}
-
-interface WorkerConfig {
-  wasmPath: string;
-  integrity: 'strict' | 'off';
-  sha256?: string;
-}
-
 let initialized = false;
 let initStarted = false;
+let goInstanceRan = false; // any failure after this point is one-shot
 let go: GoWasm | null = null;
 const controllers = new Map<number, AbortController>();
 
@@ -98,11 +81,20 @@ async function toEncodedImage(
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+interface WorkerConfig {
+  wasmPath: string;
+  integrity: 'strict' | 'off';
+  sha256?: string;
+  modelPath?: string;
+  models?: KtpModels;
+}
+
 async function init(): Promise<void> {
   let config: WorkerConfig;
   try {
     config = JSON.parse(workerSelf.name) as WorkerConfig;
   } catch {
+    initStarted = false; // pre-run failure: retryable
     workerSelf.postMessage({
       type: 'initError',
       error: { code: 'INIT', message: 'worker: invalid construction name' },
@@ -111,9 +103,10 @@ async function init(): Promise<void> {
   }
   const wasmPath = config.wasmPath ?? '/wasm/';
   try {
-    workerSelf.importScripts(`${wasmPath}wasm_exec.js`);
+    await import(/* @vite-ignore */ `${wasmPath}wasm_exec.js`);
     const GoCtor = (globalThis as Record<string, unknown>).Go as new () => GoWasm;
     if (typeof GoCtor !== 'function') {
+      initStarted = false; // pre-run failure: retryable
       workerSelf.postMessage({
         type: 'initError',
         error: { code: 'MODEL_LOAD', message: 'worker: wasm_exec.js did not define Go' },
@@ -125,6 +118,7 @@ async function init(): Promise<void> {
     const { bytes } = await loadWasm(wasmPath, mode, config.sha256);
     const result = await WebAssembly.instantiate(bytes, goInstance.importObject);
     goInstance.run(result.instance);
+    goInstanceRan = true;
     const global = globalThis as Record<string, unknown>;
     const ktpInit = global.__ktpInit as ((config: unknown) => Promise<void>) | undefined;
     if (typeof ktpInit !== 'function') {
@@ -132,14 +126,15 @@ async function init(): Promise<void> {
         type: 'initError',
         error: { code: 'INIT', message: 'worker: wasm core did not expose __ktpInit' },
       });
+      terminateAfterInitFailure();
       return;
     }
-    await ktpInit({ detect: fakeRunner, recognize: fakeRunner, modelVersion: 'phase3-fake' });
+    const { detect, recognize, charset, modelVersion } = await selectRunner(config);
+    await ktpInit({ detect, recognize, charset, modelVersion });
     go = goInstance;
     initialized = true;
     workerSelf.postMessage({ type: 'ready' });
   } catch (cause) {
-    initStarted = false; // allow a later init retry
     const message = cause instanceof Error ? cause.message : String(cause);
     // Map by error class: integrity mismatch, init-time configuration
     // errors (including strict-without-hash), everything else is a model
@@ -154,7 +149,25 @@ async function init(): Promise<void> {
       type: 'initError',
       error: { code, message: `worker init failed: ${message}` },
     });
+    if (goInstanceRan) {
+      // One-shot init (ADR-0001 rule 7): once the Go instance has run, a
+      // retry would instantiate a SECOND instance on the same globalThis
+      // and overwrite __ktpInit. Failures before the run (e.g. integrity
+      // fetch) are safe to retry; anything after is not, so terminate.
+      terminateAfterInitFailure();
+    } else {
+      initStarted = false; // allow a later init retry (pre-instantiate only)
+    }
   }
+}
+
+/**
+ * Terminates the worker after a post-run init failure. The initError above
+ * is posted first and deferred by a macrotask so it is delivered before the
+ * port closes.
+ */
+function terminateAfterInitFailure(): void {
+  setTimeout(() => workerSelf.close(), 0);
 }
 
 async function recognize(
