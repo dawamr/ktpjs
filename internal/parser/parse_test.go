@@ -396,3 +396,239 @@ func TestParseLinesNoPanicOnWeirdInput(t *testing.T) {
 		{Text: strings.Repeat("Nama : x", 1000)},
 	})
 }
+
+// --- ParseRows: structured-row parser (layout already split label/value) ---
+
+func TestParseRowsAllFields(t *testing.T) {
+	rows := []Row{
+		{Label: "nik", Value: "3273010105900001"},
+		{Label: "nama", Value: "SINTIA sintia"},
+		{Label: "tempat/tgl lahir", Value: "Bandung, 01-01-1990"},
+		{Label: "jenis kelamin", Value: "Perempuan"},
+		{Label: "alamat", Value: "JL. CITRA INDAH NO. 12"},
+		{Label: "rt/rw", Value: "003/004"},
+		{Label: "kel/desa", Value: "Cipacing"},
+		{Label: "kecamatan", Value: "Cimahi"},
+		{Label: "agama", Value: "Islam"},
+		{Label: "status perkawinan", Value: "Belum Kawin"},
+		{Label: "pekerjaan", Value: "Pelajar"},
+		{Label: "kewarganegaraan", Value: "WNI"},
+		{Label: "berlaku hingga", Value: "Seumur Hidup", Confidence: f64(0.9)},
+	}
+	r := ParseRows(rows)
+	for _, name := range ktp.AllFields {
+		if _, ok := r.Fields[name]; !ok {
+			t.Fatalf("field %s missing from result", name)
+		}
+	}
+	want := map[ktp.FieldName]string{
+		ktp.FieldNIK:              "3273010105900001",
+		ktp.FieldNama:             "SINTIA sintia",
+		ktp.FieldTempatLahir:      "Bandung",
+		ktp.FieldTanggalLahir:     "01-01-1990",
+		ktp.FieldJenisKelamin:     "PEREMPUAN",
+		ktp.FieldAlamat:           "JL. CITRA INDAH NO. 12",
+		ktp.FieldRtRw:             "003/004",
+		ktp.FieldKelurahan:        "Cipacing",
+		ktp.FieldKecamatan:        "Cimahi",
+		ktp.FieldAgama:            "ISLAM",
+		ktp.FieldStatusPerkawinan: "BELUM KAWIN",
+		ktp.FieldPekerjaan:        "Pelajar",
+		ktp.FieldKewarganegaraan:  "WNI",
+		ktp.FieldBerlakuHingga:    "SEUMUR HIDUP",
+	}
+	for name, wantValue := range want {
+		fr := r.Fields[name]
+		if fr.Status != ktp.StatusOK {
+			t.Errorf("%s: status %q, want ok", name, fr.Status)
+		}
+		if fr.Value == nil || *fr.Value != wantValue {
+			t.Errorf("%s: value %v, want %q", name, fr.Value, wantValue)
+		}
+	}
+	if c := r.Fields[ktp.FieldBerlakuHingga].Confidence; c == nil || *c != 0.9 {
+		t.Errorf("berlakuHingga confidence %v, want 0.9", c)
+	}
+}
+
+func TestParseRowsMetaPartialUnverified(t *testing.T) {
+	r := ParseRows(nil)
+	if r.Meta.Status != ktp.ProcessingPartial {
+		t.Errorf("meta.status %q, want partial", r.Meta.Status)
+	}
+	if r.Meta.ModelVersion != ModelVersionParser {
+		t.Errorf("meta.modelVersion %q, want none", r.Meta.ModelVersion)
+	}
+	if r.Meta.Verification != ktp.VerificationUnverified {
+		t.Errorf("meta.verification %q, want unverified", r.Meta.Verification)
+	}
+	if len(r.Warnings) != 0 {
+		t.Errorf("document warnings %v, want none", r.Warnings)
+	}
+	if len(r.Fields) != len(ktp.AllFields) {
+		t.Errorf("fields %d, want %d", len(r.Fields), len(ktp.AllFields))
+	}
+}
+
+func TestParseRowsEmptyLabelIgnored(t *testing.T) {
+	r := ParseRows([]Row{{Label: "", Value: "BUDI"}})
+	for _, name := range ktp.AllFields {
+		if r.Fields[name].Status != ktp.StatusMissing {
+			t.Errorf("%s: status %q, want missing", name, r.Fields[name].Status)
+		}
+	}
+}
+
+func TestParseRowsUnknownLabelIgnored(t *testing.T) {
+	r := ParseRows([]Row{
+		{Label: "golongan darah", Value: "O"},
+		{Label: "PROVINSI", Value: "JAWA BARAT"},
+	})
+	for _, name := range ktp.AllFields {
+		if r.Fields[name].Status != ktp.StatusMissing {
+			t.Errorf("%s: status %q, want missing", name, r.Fields[name].Status)
+		}
+	}
+}
+
+func TestParseRowsEmptyValueUnreadable(t *testing.T) {
+	r := ParseRows([]Row{
+		{Label: "nama", Value: ""},
+		{Label: "nik", Value: "   "},
+	})
+	for _, name := range []ktp.FieldName{ktp.FieldNama, ktp.FieldNIK} {
+		fr := r.Fields[name]
+		if fr.Status != ktp.StatusUnreadable {
+			t.Errorf("%s: status %q, want unreadable", name, fr.Status)
+		}
+		if fr.Value != nil {
+			t.Errorf("%s: value %v, want nil", name, fr.Value)
+		}
+	}
+	if r.Fields[ktp.FieldAgama].Status != ktp.StatusMissing {
+		t.Errorf("agama: status %q, want missing", r.Fields[ktp.FieldAgama].Status)
+	}
+}
+
+func TestParseRowsLabelTrailingColonTrimmed(t *testing.T) {
+	r := ParseRows([]Row{
+		{Label: "Nama:", Value: "SINTIA"},
+		{Label: "NIK :", Value: "3273010105900001"},
+		{Label: "Tempat/Tgl Lahir:", Value: "Bandung, 01-01-1990"},
+	})
+	if r.Fields[ktp.FieldNama].Status != ktp.StatusOK {
+		t.Errorf("nama: status %q, want ok", r.Fields[ktp.FieldNama].Status)
+	}
+	if v := r.Fields[ktp.FieldNIK].Value; v == nil || *v != "3273010105900001" {
+		t.Errorf("nik value %v, want synthetic vector", v)
+	}
+	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "01-01-1990" {
+		t.Errorf("tanggalLahir value %v, want 01-01-1990", v)
+	}
+}
+
+func TestParseRowsTempatTglSplit(t *testing.T) {
+	r := ParseRows([]Row{{Label: "tempat/tgl lahir", Value: "BANDUNG, 01-01-1990"}})
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "BANDUNG" {
+		t.Errorf("tempatLahir %v, want BANDUNG", v)
+	}
+	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "01-01-1990" {
+		t.Errorf("tanggalLahir %v, want 01-01-1990", v)
+	}
+}
+
+func TestParseRowsTempatTglNoCommaTempatOnly(t *testing.T) {
+	r := ParseRows([]Row{{Label: "tempat/tgl lahir", Value: "Sukabumi"}})
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Sukabumi" {
+		t.Errorf("tempatLahir %v, want Sukabumi", v)
+	}
+	if r.Fields[ktp.FieldTanggalLahir].Status != ktp.StatusMissing {
+		t.Errorf("tanggalLahir: status %q, want missing", r.Fields[ktp.FieldTanggalLahir].Status)
+	}
+}
+
+func TestParseRowsSplitLabelFieldDirect(t *testing.T) {
+	r := ParseRows([]Row{
+		{Label: "tempat lahir", Value: "Bandung"},
+		{Label: "tgl lahir", Value: "01-01-1990"},
+	})
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Bandung" {
+		t.Errorf("tempatLahir %v, want Bandung", v)
+	}
+	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "01-01-1990" {
+		t.Errorf("tanggalLahir %v, want 01-01-1990", v)
+	}
+}
+
+func TestParseRowsDuplicateSameValueAcceptedOnce(t *testing.T) {
+	r := ParseRows([]Row{
+		{Label: "nama", Value: "SINTIA"},
+		{Label: "nama", Value: "SINTIA"},
+	})
+	fr := r.Fields[ktp.FieldNama]
+	if fr.Status != ktp.StatusOK {
+		t.Errorf("status %q, want ok", fr.Status)
+	}
+	if fr.Value == nil || *fr.Value != "SINTIA" {
+		t.Errorf("value %v, want SINTIA", fr.Value)
+	}
+}
+
+func TestParseRowsDuplicateConflictingUnreadable(t *testing.T) {
+	r := ParseRows([]Row{
+		{Label: "nama", Value: "SINTIA"},
+		{Label: "nama", Value: "BUDI"},
+	})
+	fr := r.Fields[ktp.FieldNama]
+	if fr.Status != ktp.StatusUnreadable {
+		t.Errorf("status %q, want unreadable", fr.Status)
+	}
+	if fr.Value != nil {
+		t.Errorf("value %v, want nil", fr.Value)
+	}
+	if r.Fields[ktp.FieldNIK].Status != ktp.StatusMissing {
+		t.Errorf("nik: status %q, want missing", r.Fields[ktp.FieldNIK].Status)
+	}
+}
+
+func TestParseRowsRawIsValueVerbatim(t *testing.T) {
+	r := ParseRows([]Row{
+		{Label: "nama", Value: "  SINTIA  "},
+		{Label: "tempat/tgl lahir", Value: "Bandung,  01-01-1990"},
+	})
+	if raw := r.Fields[ktp.FieldNama].Raw; raw == nil || *raw != "  SINTIA  " {
+		t.Errorf("nama raw %v, want verbatim %q", raw, "  SINTIA  ")
+	}
+	if raw := r.Fields[ktp.FieldTempatLahir].Raw; raw == nil || *raw != "Bandung" {
+		t.Errorf("tempatLahir raw %v, want verbatim", raw)
+	}
+	if raw := r.Fields[ktp.FieldTanggalLahir].Raw; raw == nil || *raw != "  01-01-1990" {
+		t.Errorf("tanggalLahir raw %v, want verbatim", raw)
+	}
+}
+
+func TestParseRowsConfidenceFromRow(t *testing.T) {
+	r := ParseRows([]Row{
+		{Label: "nama", Value: "SINTIA", Confidence: f64(0.75)},
+		{Label: "nik", Value: "3273010105900001", Confidence: f64(1.5)},
+	})
+	if c := r.Fields[ktp.FieldNama].Confidence; c == nil || *c != 0.75 {
+		t.Errorf("nama confidence %v, want 0.75", c)
+	}
+	if c := r.Fields[ktp.FieldNIK].Confidence; c != nil {
+		t.Errorf("nik confidence %v, want nil for out-of-range score", *c)
+	}
+}
+
+func TestParseRowsLabelCaseAndSpacingInsensitive(t *testing.T) {
+	r := ParseRows([]Row{
+		{Label: "  NAMA  ", Value: "SINTIA"},
+		{Label: "Jenis   Kelamin", Value: "Perempuan"},
+	})
+	if r.Fields[ktp.FieldNama].Status != ktp.StatusOK {
+		t.Errorf("nama: status %q, want ok", r.Fields[ktp.FieldNama].Status)
+	}
+	if v := r.Fields[ktp.FieldJenisKelamin].Value; v == nil || *v != "PEREMPUAN" {
+		t.Errorf("jenisKelamin %v, want PEREMPUAN", v)
+	}
+}

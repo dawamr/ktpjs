@@ -172,6 +172,76 @@ func applyCandidate(
 	}
 }
 
+// Row is one already-split label/value line, produced by the layout row
+// reconstruction stage (GroupRows -> SplitRow -> AttachContinuations). The
+// parser re-validates the label against the same fieldLabel map: the row
+// path never trusts the layout split blindly.
+type Row struct {
+	Label      string
+	Value      string
+	Confidence *float64
+}
+
+// ParseRows extracts KTP fields from structured rows whose label and value
+// have already been separated by the layout stage. Semantics mirror
+// ParseLines: unknown or empty labels are ignored; a recognized label with
+// an empty value is unreadable; duplicated labels with the same value are
+// accepted once and conflicting values leave the field unreadable with no
+// guessed value; the combined "tempat/tgl lahir" label splits its value at
+// the comma into tempatLahir and tanggalLahir. The label is trimmed of a
+// trailing ":" before lookup. Raw is the value text verbatim.
+//
+// The row path bypasses splitLabelValue (layout already split label from
+// value) but never merges geometry into the parser: ParseRows is pure text.
+// meta stays "partial" and "unverified" exactly like ParseLines.
+func ParseRows(rows []Row) ktp.Result {
+	fields := make(map[ktp.FieldName]ktp.FieldResult, len(ktp.AllFields))
+	for _, name := range ktp.AllFields {
+		fields[name] = ktp.FieldResult{Status: ktp.StatusMissing, Warnings: []ktp.Warning{}}
+	}
+
+	seen := make(map[ktp.FieldName]bool, len(fields))
+	conflict := make(map[ktp.FieldName]bool)
+
+	for _, row := range rows {
+		label := strings.ToLower(strings.TrimSpace(row.Label))
+		label = horizontalWhitespace.ReplaceAllString(label, " ")
+		label = strings.TrimRight(label, ": ")
+		name, ok := fieldLabel[label]
+		if !ok {
+			continue
+		}
+
+		place, date := row.Value, ""
+		hasDate := false
+		if name == ktp.FieldTempatLahir && label == "tempat/tgl lahir" {
+			place, date, hasDate = splitTempatTgl(row.Value)
+		}
+
+		applyCandidate(fields, seen, conflict, name, place, row.Confidence)
+		if hasDate {
+			applyCandidate(fields, seen, conflict, ktp.FieldTanggalLahir, date, row.Confidence)
+		}
+	}
+
+	for name := range conflict {
+		fr := fields[name]
+		fr.Status = ktp.StatusUnreadable
+		fr.Value = nil
+		fields[name] = fr
+	}
+
+	return ktp.Result{
+		Fields:   fields,
+		Warnings: []ktp.Warning{},
+		Meta: ktp.Meta{
+			Status:       ktp.ProcessingPartial,
+			ModelVersion: ModelVersionParser,
+			Verification: ktp.VerificationUnverified,
+		},
+	}
+}
+
 // unreadable builds the result for a field that was found but produced no
 // usable text.
 func unreadable(confidence *float64) ktp.FieldResult {
