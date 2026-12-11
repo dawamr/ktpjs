@@ -1,13 +1,16 @@
 // Generates docs/LICENSES.md from Go modules (`go list -m -json all`) and
 // npm dependencies (`pnpm licenses list --json`). Node built-ins only.
-// Run via `make licenses`. Regenerated file is committed.
+// Run via `make licenses`. Regenerated file is committed. Output path can
+// be overridden with the LICENSES_OUT env var (used by tests).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const outPath = join(root, 'docs', 'LICENSES.md');
+const outPath = process.env.LICENSES_OUT
+  ? resolve(process.env.LICENSES_OUT)
+  : join(root, 'docs', 'LICENSES.md');
 
 function goModules() {
   let raw;
@@ -93,7 +96,23 @@ function npmPackages() {
     }));
 }
 
-function render(go, npm) {
+function manifestModels() {
+  try {
+    const raw = readFileSync(join(root, 'models', 'manifest.json'), 'utf8');
+    const obj = JSON.parse(raw);
+    return (obj.models ?? []).map((m) => ({
+      id: m.id,
+      version: m.version,
+      license: m.license,
+      url: m.url,
+    }));
+  } catch (err) {
+    console.warn(`warning: reading models/manifest.json failed: ${err.message}`);
+    return [];
+  }
+}
+
+function render(go, npm, models) {
   const lines = [
     '# License Inventory',
     '',
@@ -117,16 +136,26 @@ function render(go, npm) {
     for (const p of npm) lines.push(`| ${p.name} | ${p.version} | ${p.license} |`);
     lines.push('');
   }
+  lines.push('## Models (manifest)', '');
+  if (models.length === 0) lines.push('_None._', '');
+  else {
+    lines.push('| Model | Version | License | Source |', '| --- | --- | --- | --- |');
+    for (const m of models) lines.push(`| ${m.id} | ${m.version} | ${m.license} | ${m.url} |`);
+    lines.push('');
+  }
   lines.push('License detection is best-effort; consult each project for authoritative terms.', '');
   return lines.join('\n');
 }
 
 const go = goModules();
 const npm = npmPackages();
+const models = manifestModels();
 mkdirSync(join(root, 'docs'), { recursive: true });
-const md = render(go, npm);
+const md = render(go, npm, models);
 writeFileSync(outPath, md);
-console.log(`wrote ${outPath} (${go.length} Go modules, ${npm.length} npm packages)`);
+console.log(
+  `wrote ${outPath} (${go.length} Go modules, ${npm.length} npm packages, ${models.length} manifest models)`,
+);
 if (go.length + npm.length === 0) {
   console.error('license inventory is empty');
   process.exit(1);

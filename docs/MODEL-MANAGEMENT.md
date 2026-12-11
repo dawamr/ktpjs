@@ -14,15 +14,26 @@ repo.
 
 Each entry carries: `id`, `kind` (`detection` | `recognition`), `version`,
 `url` (https only), `file` (relative filename), `sha256` (64 hex),
-`sizeBytes`, `license`, `inputSpec`, `outputSpec`. `models: []` today; the
-manifest is the single source of truth.
+`sizeBytes`, `license`, `inputSpec`, `outputSpec`. The manifest is the
+single source of truth.
+
+## Spike entries (Phase 4)
+
+Two entries exist: `pp-ocrv6-det-small` (detection) and
+`pp-ocrv6-rec-small` (recognition), both RapidOCR v3.10.0 ONNX
+PP-OCRv6 small, downloaded from the pinned ModelScope URLs and verified
+by actual download against the SHA-256 digests in RapidOCR's
+`default_models.yaml` (v3.10.0). Both are recorded as `Apache-2.0` by
+repo inheritance; the per-file weights license is unverified and owner
+sign-off remains open. No production model shipping until resolved.
 
 ## Hashing
 
 SHA-256 is the integrity anchor:
 
-- `scripts/fetch-models.mjs` verifies the hash after download and deletes the
-  file plus exits non-zero on mismatch. `--dry-run` prints the plan only.
+- `scripts/fetch-models.mjs` verifies the hash after download and exits
+  non-zero on mismatch; on mismatch nothing is written and an existing
+  verified file is untouched. `--dry-run` prints the plan only.
 - The SDK verifies the hash with WebCrypto before handing a model to the
   runtime (Phase 4+); `integrity: 'strict'` refuses on mismatch.
 
@@ -48,4 +59,5 @@ node scripts/check-manifest.mjs           # validates manifest.json
 - PP-OCR is an initial candidate, not a dependency; the recognizer stays
   replaceable (spec §9). Which model and license is still open
   (`docs/OPEN-DECISIONS.md` once written).
-- Phase 1 downloads nothing.
+- Phase 1 downloads nothing. The Phase 4 spike downloaded the two ONNX
+  files into the gitignored `models/` tree only; binaries stay out of Git.

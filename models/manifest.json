@@ -1,4 +1,29 @@
 {
   "schemaVersion": 1,
-  "models": []
+  "models": [
+    {
+      "id": "pp-ocrv6-det-small",
+      "kind": "detection",
+      "version": "rapidocr-v3.10.0-ppocrv6-small",
+      "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx",
+      "file": "PP-OCRv6_det_small.onnx",
+      "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+      "sizeBytes": 9929594,
+      "license": "Apache-2.0",
+      "inputSpec": "float32[1,3,H,W]; H and W multiples of 32",
+      "outputSpec": "float32[1,1,H,W] probability map"
+    },
+    {
+      "id": "pp-ocrv6-rec-small",
+      "kind": "recognition",
+      "version": "rapidocr-v3.10.0-ppocrv6-small",
+      "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx",
+      "file": "PP-OCRv6_rec_small.onnx",
+      "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884",
+      "sizeBytes": 21234383,
+      "license": "Apache-2.0",
+      "inputSpec": "float32[N,3,48,W]",
+      "outputSpec": "float32[N,T,18710]; T=W/8"
+    }
+  ]
 }

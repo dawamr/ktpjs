@@ -32,7 +32,8 @@
           "file": {
             "type": "string",
             "minLength": 1,
-            "description": "Relative filename under models/<kind>/; no '..' and no absolute path."
+            "pattern": "^(?!\\.\\.?$|[a-zA-Z]:)[^/\\\\]+$",
+            "description": "Flat relative filename under models/<kind>/: no '/', '\\', no '.'/'..', no Windows drive letter."
           },
           "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
           "sizeBytes": { "type": "integer", "exclusiveMinimum": 0 },

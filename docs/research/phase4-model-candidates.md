@@ -7,8 +7,8 @@ Phase 4 spike; model and license sign-off stays owner-needed
 `docs/MODEL-MANAGEMENT.md`).
 
 **Verification note:** facts marked **[measured]** were confirmed on 2026-12-11
-by downloading the actual ONNX files into a scratch directory *outside this
-repo*, inspecting them with onnxruntime 1.26, and deleting them. Nothing was
+by downloading the actual ONNX files into a scratch directory _outside this
+repo_, inspecting them with onnxruntime 1.26, and deleting them. Nothing was
 added to `models/` or Git. Facts marked **[author-reported]** come from the
 upstream project and were not independently reproduced. Facts marked
 **[unverified]** could not be confirmed from a primary source.
@@ -45,7 +45,7 @@ upstream project and were not independently reproduced. Facts marked
   on the repo). The pretrained model weights are distributed inside the same
   repo/ecosystem; there is no separate per-model license file, so the weights
   are treated as Apache-2.0 by inheritance. **[unverified at per-file level:
-  no standalone model LICENSE was found; legal sign-off still owner-needed.]**
+no standalone model LICENSE was found; legal sign-off still owner-needed.]**
 - **ONNX availability:** PaddleOCR publishes Paddle format only. Two routes:
   1. **RapidOCR conversions** (already ONNX, recommended): RapidAI/RapidOCR
      (<https://github.com/RapidAI/RapidOCR>, Apache-2.0, `LICENSE` verified)
@@ -81,7 +81,7 @@ upstream project and were not independently reproduced. Facts marked
   elementwise ops: all supported by the ORT Web WASM EP. WebGPU EP would also
   handle them but is not a baseline.
 - **Accuracy [author-reported, PaddleOCR's own mixed Chinese/English eval
-  set, not KTP]:** det Hmean: PP-OCRv5 mobile 79.0, PP-OCRv4 mobile 63.8,
+set, not KTP]:** det Hmean: PP-OCRv5 mobile 79.0, PP-OCRv4 mobile 63.8,
   PP-OCRv3 mobile 78.68, PP-OCRv5 server 83.8. PP-OCRv6 metrics not yet
   published in the official table (placeholders "-"). No KTP-specific
   detection numbers exist upstream; ktp-kit's use of PP-OCRv6 small det is
@@ -196,6 +196,7 @@ model choices themselves are what this document evaluates independently.
 ## 3. Benchmark plan (Phase 4 spike)
 
 Metrics:
+
 - **Field exact match rate** per KTP field (the 14+ fields of the parser
   contract), primary metric.
 - **CER per field** (character error rate on the raw recognized line before
@@ -208,6 +209,7 @@ Metrics:
   WASM size and model download size (budget-setting for ADR-0002).
 
 Dataset needs (privacy-first, per `docs/OPEN-DECISIONS.md` #4):
+
 - **Only synthetic or explicitly authorized data.** Synthetic KTP-like images
   generated from non-real identity data (random names from a name corpus,
   valid-format but fictitious NIKs, generated wilayah codes), rendered with
@@ -219,6 +221,7 @@ Dataset needs (privacy-first, per `docs/OPEN-DECISIONS.md` #4):
   committed fixtures (crops of text regions only, still synthetic preferred).
 
 Protocol sketch:
+
 1. Stock det + stock rec, no KTP adaptation, on synthetic set -> baseline
    field EM / CER.
 2. Add charset cut (46 chars + blank) to the rec output -> re-measure.
@@ -233,7 +236,7 @@ Protocol sketch:
   variants exist in the OCR space. Any GPL/AGPL model or conversion would
   contaminate the SDK distribution. Avoid.
 - **Weights vs code license:** the Apache-2.0 of PaddleOCR/RapidOCR covers
-  their repos; the *weights* have no standalone license file. Apache-2.0 has
+  their repos; the _weights_ have no standalone license file. Apache-2.0 has
   no patent-grant ambiguity like the old "PaddlePaddle Model Zoo" terms some
   old mirrors carried; but per-file confirmation was not possible. Owner
   legal sign-off required before shipping (ADR-0003 revisit criterion).
@@ -290,4 +293,3 @@ Protocol sketch:
   https://onnxruntime.ai/docs/get-started/with-javascript/web.html
 - DocAligner: https://github.com/DocsaidLab/DocAligner (Apache-2.0)
 - ktp-kit (reference only): https://github.com/Khusyasy/ktp-kit
-

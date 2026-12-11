@@ -55,4 +55,11 @@ _None (no third-party Go modules)._
 | picocolors                          | 1.1.1   | ISC               |
 | source-map-js                       | 1.3.0   | BSD-3-Clause      |
 
+## Models (manifest)
+
+| Model              | Version                        | License    | Source                                                                                                      |
+| ------------------ | ------------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| pp-ocrv6-det-small | rapidocr-v3.10.0-ppocrv6-small | Apache-2.0 | https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx |
+| pp-ocrv6-rec-small | rapidocr-v3.10.0-ppocrv6-small | Apache-2.0 | https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx |
+
 License detection is best-effort; consult each project for authoritative terms.

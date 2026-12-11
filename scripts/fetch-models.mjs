@@ -13,6 +13,7 @@ import { validateManifest } from './lib/manifest.mjs';
 const ROOT = resolve(import.meta.dirname, '..');
 const MANIFEST_PATH = join(ROOT, 'models', 'manifest.json');
 const MODELS_DIR = join(ROOT, 'models');
+const MAX_REDIRECTS = 5;
 
 async function readManifest() {
   const raw = await readFile(MANIFEST_PATH, 'utf8');
@@ -25,6 +26,41 @@ async function readManifest() {
   const { ok, errors } = validateManifest(obj);
   if (!ok) throw new Error(`invalid manifest:\n  ${errors.join('\n  ')}`);
   return obj;
+}
+
+/**
+ * Fetch `url` following redirects manually. ModelScope `resolve/` URLs 302
+ * to a CDN, so redirects must be followed; they are followed only under
+ * strict rules:
+ *  - https only: any redirect to a non-https scheme is refused (no downgrade);
+ *  - at most MAX_REDIRECTS hops, then fail closed;
+ *  - no headers are forwarded (redirect targets are re-requested bare; the
+ *    CDN auth query param comes from the fresh Location, never cached).
+ * The final response is returned to the caller, which still enforces
+ * HTTP 200 + size + SHA-256 before anything is written.
+ */
+async function fetchWithRedirects(url, fetchImpl, id) {
+  let current = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await fetchImpl(current, { redirect: 'manual' });
+    if (![301, 302, 303, 307, 308].includes(res.status)) return res;
+    if (hop === MAX_REDIRECTS) {
+      throw new Error(`too many redirects for ${id} (max ${MAX_REDIRECTS} hops)`);
+    }
+    const location = res.headers?.get?.('location');
+    if (!location) throw new Error(`redirect ${res.status} for ${id} without a Location header`);
+    let next;
+    try {
+      next = new URL(location, current);
+    } catch {
+      throw new Error(`invalid redirect Location for ${id}: ${location}`);
+    }
+    if (next.protocol !== 'https:') {
+      throw new Error(`refusing non-https redirect for ${id}: ${next.href}`);
+    }
+    current = next.href;
+  }
+  /* c8 unreachable: loop returns or throws */
 }
 
 /**
@@ -42,7 +78,7 @@ export async function fetchOne(
   const dest = join(destDir, entry.kind, entry.file);
   await mkdir(dirname(dest), { recursive: true });
 
-  const res = await fetchImpl(entry.url, { redirect: 'error' });
+  const res = await fetchWithRedirects(entry.url, fetchImpl, entry.id);
   if (!res.ok) throw new Error(`download failed for ${entry.id}: HTTP ${res.status}`);
   const body = Buffer.from(await res.arrayBuffer());
 
@@ -75,24 +111,32 @@ export async function fetchOne(
 
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
+  const destIdx = process.argv.indexOf('--dest');
+  const destDir = destIdx !== -1 ? resolve(process.argv[destIdx + 1] ?? '') : MODELS_DIR;
+  if (destDir === '' || destDir === undefined) {
+    throw new Error('--dest requires a directory argument');
+  }
   const manifest = await readManifest();
   const entries = manifest.models;
 
   if (dryRun) {
     console.log(`dry run: ${entries.length} models`);
     for (const e of entries) {
-      console.log(`  would fetch ${e.id} (${e.kind}) from ${e.url} -> models/${e.kind}/${e.file}`);
+      console.log(
+        `  would fetch ${e.id} (${e.kind}) from ${e.url} -> ${join(destDir, e.kind, e.file)}`,
+      );
     }
     return;
   }
 
   for (const entry of entries) {
-    await fetchOne(entry, { destDir: MODELS_DIR });
+    await fetchOne(entry, { destDir });
   }
   console.log(`done: ${entries.length} models`);
 }
 
 main().catch((err) => {
   console.error(`fetch-models: ${err.message}`);
+  if (err.cause) console.error(`  cause: ${err.cause.message ?? err.cause}`);
   process.exit(1);
 });

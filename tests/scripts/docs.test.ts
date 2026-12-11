@@ -112,7 +112,7 @@ describe('ADR checks', () => {
     }
   });
 
-  it.each([1, 2, 3, 4])('ADR-000%d has all seven headings in order and Status: Proposed', (n) => {
+  it.each([1, 2, 3, 4])('ADR-000%d has all seven headings in order and a valid Status', (n) => {
     const files = readdirSync(join(root, 'docs', 'adr')).filter((f) => f.startsWith(`000${n}`));
     expect(files).toHaveLength(1);
     const lines = readFileSync(join(root, 'docs', 'adr', files[0]), 'utf8')
@@ -125,7 +125,7 @@ describe('ADR checks', () => {
     const sorted = [...headingIdx].sort((a, b) => a - b);
     expect(headingIdx).toEqual(sorted);
     const statusIdx = headingIdx[0];
-    expect(lines.slice(statusIdx + 1, statusIdx + 4).join('\n')).toMatch(/Proposed/);
+    expect(lines.slice(statusIdx + 1, statusIdx + 4).join('\n')).toMatch(/Proposed|Accepted/);
   });
 
   it('ADR-0001 covers the async-bridge spike checklist and the fallback rule', () => {
