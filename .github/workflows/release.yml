@@ -1,6 +1,6 @@
 # Publish ktp-go to npm when a version tag (vX.Y.Z) is pushed.
-# Needs the repository secret NPM_TOKEN (an npm automation/granular token with
-# publish rights to `ktp-go`). Provenance is signed through GitHub OIDC.
+# Uses npm Trusted Publishing (GitHub OIDC): no token or secret is needed.
+# The npm package must list dawamr/ktpjs + release.yml as its Trusted Publisher.
 # Actions are pinned to full commit SHA, same as ci.yml.
 
 name: release
@@ -57,5 +57,3 @@ jobs:
       - name: Publish
         working-directory: packages/js
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
