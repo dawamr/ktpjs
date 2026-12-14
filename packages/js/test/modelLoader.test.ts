@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KtpInitError, KtpIntegrityError } from '../src/errors';
+import { KtpInitError, KtpIntegrityError, KtpModelLoadError } from '../src/errors';
 import { loadModel } from '../src/modelLoader';
 
 const MODEL_BYTES = new Uint8Array([0x01, 0x02, 0x03, 0x04, 0x05]).buffer;
@@ -108,5 +108,70 @@ describe('loadModel', () => {
       loadModel('/models/', 'detection', { file, sha256: 'a'.repeat(64) }, 'off'),
     ).rejects.toMatchObject({ code: 'MODEL_LOAD' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe('asset errors', () => {
+    const URL_ = '/ktp-go/detection/PP-OCRv6_det_small.onnx';
+    const HINT = 'npx ktp-go assets';
+
+    async function loadError(response: Response): Promise<Error> {
+      mockFetch(() => response);
+      return loadModel('/ktp-go/', 'detection', { file: 'PP-OCRv6_det_small.onnx' }, 'strict').then(
+        () => {
+          throw new Error('expected rejection');
+        },
+        (cause: Error) => cause,
+      );
+    }
+
+    it('404 message includes the url, status, and the actionable hint', async () => {
+      const err = await loadError(new Response('nope', { status: 404, statusText: 'Not Found' }));
+      expect(err).toBeInstanceOf(KtpModelLoadError);
+      expect(err.message).toContain(URL_);
+      expect(err.message).toContain('404');
+      expect(err.message).toContain(HINT);
+      expect(err.message).toContain('base');
+    });
+
+    it('non-OK 500 message includes the url, status, and the actionable hint', async () => {
+      const err = await loadError(
+        new Response('boom', { status: 500, statusText: 'Internal Server Error' }),
+      );
+      expect(err).toBeInstanceOf(KtpModelLoadError);
+      expect(err.message).toContain(URL_);
+      expect(err.message).toContain('500');
+      expect(err.message).toContain(HINT);
+    });
+
+    it('200 with a text/html content-type reports HTML, the url, and the hint', async () => {
+      const err = await loadError(
+        new Response('<html><body>404 page</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        }),
+      );
+      expect(err).toBeInstanceOf(KtpModelLoadError);
+      expect(err.message).toContain(URL_);
+      expect(err.message).toContain('HTML');
+      expect(err.message).toContain(HINT);
+      expect(err.message).toContain('base');
+    });
+
+    it('200 with an HTML body and no content-type reports HTML, the url, and the hint', async () => {
+      const err = await loadError(
+        new Response('  \n <!DOCTYPE html><html></html>', { status: 200 }),
+      );
+      expect(err).toBeInstanceOf(KtpModelLoadError);
+      expect(err.message).toContain(URL_);
+      expect(err.message).toContain('HTML');
+      expect(err.message).toContain(HINT);
+    });
+
+    it('200 with an HTML body still reports the status when present', async () => {
+      const err = await loadError(
+        new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+      );
+      expect(err.message).toContain('200');
+    });
   });
 });

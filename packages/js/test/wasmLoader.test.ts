@@ -66,4 +66,68 @@ describe('loadWasm', () => {
     mockFetch(() => new Response(WASM_BYTES, { status: 200 }));
     await expect(loadWasm('/wasm/', 'strict')).rejects.toBeInstanceOf(KtpInitError);
   });
+
+  describe('asset errors', () => {
+    const HINT = 'npx ktp-go assets';
+
+    async function loadError(response: Response): Promise<Error> {
+      mockFetch(() => response);
+      return loadWasm('/ktp-go/', 'off').then(
+        () => {
+          throw new Error('expected rejection');
+        },
+        (cause: Error) => cause,
+      );
+    }
+
+    it('404 message includes the url, status, and the actionable hint', async () => {
+      const err = await loadError(new Response('nope', { status: 404, statusText: 'Not Found' }));
+      expect(err).toBeInstanceOf(KtpModelLoadError);
+      expect(err.message).toContain('/ktp-go/ktp-core.wasm');
+      expect(err.message).toContain('404');
+      expect(err.message).toContain(HINT);
+      expect(err.message).toContain('base');
+    });
+
+    it('non-OK 500 message includes the url, status, and the actionable hint', async () => {
+      const err = await loadError(
+        new Response('boom', { status: 500, statusText: 'Internal Server Error' }),
+      );
+      expect(err).toBeInstanceOf(KtpModelLoadError);
+      expect(err.message).toContain('/ktp-go/ktp-core.wasm');
+      expect(err.message).toContain('500');
+      expect(err.message).toContain(HINT);
+    });
+
+    it('200 with a text/html content-type reports HTML, the url, and the hint', async () => {
+      const err = await loadError(
+        new Response('<html><body>404 page</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        }),
+      );
+      expect(err).toBeInstanceOf(KtpModelLoadError);
+      expect(err.message).toContain('/ktp-go/ktp-core.wasm');
+      expect(err.message).toContain('HTML');
+      expect(err.message).toContain(HINT);
+      expect(err.message).toContain('base');
+    });
+
+    it('200 with an HTML body and no content-type reports HTML, the url, and the hint', async () => {
+      const err = await loadError(
+        new Response('  \n <!DOCTYPE html><html></html>', { status: 200 }),
+      );
+      expect(err).toBeInstanceOf(KtpModelLoadError);
+      expect(err.message).toContain('/ktp-go/ktp-core.wasm');
+      expect(err.message).toContain('HTML');
+      expect(err.message).toContain(HINT);
+    });
+
+    it('200 with an HTML body still reports the status when present', async () => {
+      const err = await loadError(
+        new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+      );
+      expect(err.message).toContain('200');
+    });
+  });
 });

@@ -1,3 +1,4 @@
+import { assetErrorMessage, isHtmlBody } from './assetErrors';
 import { KtpInitError, KtpIntegrityError, KtpModelLoadError } from './errors';
 import type { IntegrityMode } from './wasmLoader';
 
@@ -36,17 +37,37 @@ export async function loadModel(
   } catch (cause) {
     throw new KtpModelLoadError(`modelLoader: failed to fetch ${url}: ${String(cause)}`);
   }
-  if (!response.ok) {
-    throw new KtpModelLoadError(
-      `modelLoader: ${url} fetch failed with ${response.status} ${response.statusText}`,
-    );
+  const body = await readBody(url, response, 'modelLoader');
+  if (response.ok && !body.html) {
+    return finalize(url, body.bytes, spec, kind, mode);
   }
+  throw new KtpModelLoadError(
+    `modelLoader: ${assetErrorMessage(url, response, body.html)}${response.ok ? '' : ` (${response.status} ${response.statusText})`}`,
+  );
+}
+
+async function readBody(
+  url: string,
+  response: Response,
+  label: string,
+): Promise<{ bytes: ArrayBuffer; html: boolean }> {
   let bytes: ArrayBuffer;
   try {
     bytes = await response.arrayBuffer();
   } catch (cause) {
-    throw new KtpModelLoadError(`modelLoader: failed to read ${url} body: ${String(cause)}`);
+    throw new KtpModelLoadError(`${label}: failed to read ${url} body: ${String(cause)}`);
   }
+  const html = isHtmlBody(new Uint8Array(bytes));
+  return { bytes, html };
+}
+
+async function finalize(
+  url: string,
+  bytes: ArrayBuffer,
+  spec: ModelSpec,
+  kind: 'detection' | 'recognition',
+  mode: IntegrityMode,
+): Promise<ArrayBuffer> {
   if (mode === 'off') {
     return bytes;
   }

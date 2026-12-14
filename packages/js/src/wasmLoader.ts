@@ -1,3 +1,4 @@
+import { assetErrorMessage, isHtmlBody } from './assetErrors';
 import { KtpInitError, KtpIntegrityError, KtpModelLoadError } from './errors';
 
 export type IntegrityMode = 'strict' | 'off';
@@ -34,23 +35,21 @@ export async function loadWasm(
   sha256?: string,
 ): Promise<LoadedWasm> {
   let response: Response;
+  const url = `${wasmPath}ktp-core.wasm`;
   try {
-    response = await fetch(`${wasmPath}ktp-core.wasm`, { redirect: 'error' });
+    response = await fetch(url, { redirect: 'error' });
   } catch (cause) {
-    throw new KtpModelLoadError(
-      `wasmLoader: failed to fetch ktp-core.wasm from ${wasmPath}: ${String(cause)}`,
-    );
-  }
-  if (!response.ok) {
-    throw new KtpModelLoadError(
-      `wasmLoader: ktp-core.wasm fetch failed with ${response.status} ${response.statusText}`,
-    );
+    throw new KtpModelLoadError(`wasmLoader: failed to fetch ${url}: ${String(cause)}`);
   }
   let bytes: ArrayBuffer;
   try {
     bytes = await response.arrayBuffer();
   } catch (cause) {
-    throw new KtpModelLoadError(`wasmLoader: failed to read ktp-core.wasm body: ${String(cause)}`);
+    throw new KtpModelLoadError(`wasmLoader: failed to read ${url} body: ${String(cause)}`);
+  }
+  const html = isHtmlBody(new Uint8Array(bytes));
+  if (!response.ok || html) {
+    throw new KtpModelLoadError(`wasmLoader: ${assetErrorMessage(url, response, html)}`);
   }
   if (mode === 'off') {
     return { bytes };
