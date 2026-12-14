@@ -20,6 +20,21 @@ enforced by `scripts/check-pins.mjs`, Task 7).
 | esbuild         | 0.28.2  | Build-time bundler: emits `dist/worker.js` as a self-contained classic script (IIFE) and `dist/index.js` as bundled ESM, so the built `dist/` loads in a real browser (`new Worker(new URL('./worker.js', import.meta.url))`) without consumer bundler config.                                                                                                                                                                                          |
 | onnxruntime-web | 1.26.0  | Phase 4 model spike: runs the PP-OCRv6 det/rec forward passes inside the SDK worker (WASM EP, `numThreads = 1`, no WebGPU/threads). Exact-pinned; verified MIT license and WASM asset names `ort-wasm-simd-threaded.{mjs,wasm}` (plus `jsep`/`jspi`/`asyncify` variants) from the installed package. Build-time bundled devDependency only: the published SDK keeps zero external runtime installs; the `.wasm` assets are self-hosted (`ortWasmPath`). |
 
+## packages/models (`ktp-go-models`)
+
+Internal workspace package (never a dependency of any external project yet;
+`ktp-go` will wire it as an `optionalDependency` in a later task of the
+easy-integration plan). It owns the model weights, the generated manifest and
+the self-hosted ORT Web assets; weights and ORT assets are fetched/copied at
+`prepack` and are gitignored, never published until the weight license is
+approved (`docs/OPEN-DECISIONS.md`, decision 3).
+
+| Package         | Version | Justification                                                                                                                                                                                                                                            |
+| --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| typescript      | 7.0.2   | Compiles and type-checks the manifest export surface (`tsc -p tsconfig.build.json`), same pinned compiler as the rest of the workspace.                                                                                                                  |
+| vitest          | 5.1.2   | Test runner for the manifest tests (schema, hashes, `resolveAssetPath`), shared via the root store.                                                                                                                                                      |
+| onnxruntime-web | 1.26.0  | Source of the ORT Web assets shipped with the models package (`ort-wasm-simd-threaded.jsep.{mjs,wasm}`, the exact pair the existing HeadlessChrome ORT E2E loads). Exact-pinned; devDependency used only by `scripts/prepare-assets.mjs` to copy assets. |
+
 ## examples/react (`@internal/example-react`)
 
 | Package              | Version | Justification                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -40,3 +55,6 @@ All are devDependencies except `react`/`react-dom`, which the example app needs 
 det/rec forward passes in Node and HeadlessChrome only (Safari/Firefox
 untested). Staying on the pinned version through production promotion is
 pending the spike review; no other changes to the runtime dependency set.
+`packages/models` ships the two ORT assets the browser E2E proves are loaded
+(`ort-wasm-simd-threaded.jsep.mjs`/`.wasm`); the other glue variants stay in
+the npm package and are not copied.

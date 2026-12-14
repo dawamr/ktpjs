@@ -1,0 +1,42 @@
+{
+  "name": "ktp-go-models",
+  "version": "0.1.1",
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Model assets for ktp-go: PP-OCRv6 det/rec weights, SHA-256 manifest and self-hosted ONNX Runtime Web assets. Weights are fetched at prepack and never committed.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dawamr/ktpjs.git"
+  },
+  "homepage": "https://github.com/dawamr/ktpjs/tree/main/packages/models#readme",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "assets",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "node scripts/prepare-assets.mjs && node scripts/build-manifest.mjs && npm run build"
+  },
+  "devDependencies": {
+    "onnxruntime-web": "1.26.0",
+    "typescript": "7.0.2"
+  }
+}

@@ -6,7 +6,13 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/node_modules", "!**/docs/superpowers"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/node_modules",
+      "!**/docs/superpowers",
+      "!packages/models/src/manifest.ts"
+    ]
   },
   "formatter": {
     "enabled": true,
