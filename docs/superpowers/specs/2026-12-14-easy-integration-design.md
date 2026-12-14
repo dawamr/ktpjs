@@ -60,22 +60,26 @@ Cara aset sampai ke pengguna:
 - Ditolak: unduh saat `postinstall`, inline base64, cache IndexedDB bawaan.
 
 Pembagian paket:
-- **Tiga paket (dipilih):** `ktp-go-core`, `ktp-go-model-default`, `ktp-go`.
-- Dua paket ala `ktp-kit` dan satu paket berisi semuanya: ditolak.
+- **Dua paket (dipilih, revisi):** `ktp-go` dan `@ktp-go/models`, ala `ktp-kit`.
+- Tiga paket dan satu paket berisi semuanya: ditolak (tiga paket sempat dipilih, lalu digantikan).
 
 ## Desain
 
 ### Paket
 
+Dua paket, seperti `ktp-kit` (direvisi 2026-12-14, menggantikan rancangan tiga paket):
+
 | Paket | Isi | Ukuran kira-kira |
 | --- | --- | --- |
-| `ktp-go-core` | Kode SDK, worker, `ktp-core.wasm`, `wasm_exec.js`. Tanpa model. API eksplisit (`modelPath`, `models`) seperti `ktp-go@0.1.x`. | beberapa MB |
-| `ktp-go-model-default` | Bobot det dan rec, daftar hash (manifest), aset ONNX Runtime Web. Mengekspor manifest dan lokasi berkas. | 45-60 MB |
-| `ktp-go` | Paket tipis: bergantung pada kedua paket di atas, mengekspor `createKtpOCR` yang bernilai bawaan, dan menyediakan CLI `ktp-go`. | kecil |
+| `ktp-go` | Kode SDK, worker, `ktp-core.wasm`, `wasm_exec.js`, CLI `ktp-go`. `createKtpOCR` menerima opsi eksplisit (`modelPath`, `models`) seperti 0.1.x dan juga bisa dipanggil tanpa opsi. | beberapa MB |
+| `@ktp-go/models` | Bobot det dan rec, manifest hash, aset ONNX Runtime Web. Mengekspor manifest dan lokasi berkas. | 45-60 MB |
 
-Pemasangan: `npm i ktp-go` (mudah), `npm i ktp-go-core` (tanpa model, pemakai
-menyajikan model sendiri), atau `ktp-go-core` ditambah model buatan sendiri
-(eksplisit).
+`@ktp-go/models` adalah `optionalDependencies` dari `ktp-go`: terpasang secara
+bawaan, dan dilewati dengan `npm i ktp-go --omit=optional` (tanpa model,
+pemakai menyajikan model sendiri lewat opsi eksplisit).
+
+Pemasangan: `npm i ktp-go` (mudah, dengan model), `npm i ktp-go --omit=optional`
+(tanpa model), atau model buatan sendiri lewat opsi eksplisit.
 
 ### API
 
@@ -85,9 +89,10 @@ createKtpOCR(options?: { base?: string; signal?: AbortSignal; integrity?: 'stric
 ```
 
 - `base` bawaan `/ktp-go/`. Semua aset (WASM, model, ORT) dicari di bawahnya.
-- Hash model dan WASM ditanam dari manifest `ktp-go-model-default`; mode
+- Hash model dan WASM ditanam dari manifest `@ktp-go/models`; mode
   integritas bawaan `strict`.
-- `ktp-go-core` mempertahankan `createKtpOCR` eksplisit yang sudah ada.
+- Opsi eksplisit (`modelPath`, `models`, `wasmPath`, ...) tetap berlaku; bila `models` diberikan, manifest bawaan tidak dipakai.
+- Bila `@ktp-go/models` tidak terpasang dan `models` tidak diberikan, galat jelas yang menyebut cara memasangnya.
 
 ### CLI
 
@@ -110,30 +115,30 @@ CSP bila memakai CDN sendiri lewat `base`.
 
 ### Migrasi dan rilis
 
-- `ktp-go@0.2.0` menjadi paket tipis. Ini perubahan yang memutus untuk
-  pemakai 0.1.x (API eksplisit pindah ke `ktp-go-core`); dicatat di README
-  dan catatan rilis.
-- Monorepo: `packages/js` menjadi `packages/core`; tambah
-  `packages/model-default` dan `packages/ktp-go`. Contoh React dan Compare
-  dipindah ke API baru.
-- Alur rilis: tag memicu publish ketiga paket dengan versi serempak.
-  Publish `ktp-go-model-default` (dan `ktp-go`, yang bergantung padanya)
-  dikunci sampai lisensi disetujui; sementara itu hanya `ktp-go-core` yang
-  terbit.
+- `ktp-go` tetap bernama sama dan API eksplisit 0.1.x tetap berlaku, jadi
+  versi berikutnya (0.2.0) tidak memutus pemakai lama.
+- Monorepo: `packages/js` tetap sebagai `ktp-go`; tambah `packages/models`
+  (`@ktp-go/models`). Contoh React dan Compare dipindah ke API baru.
+- Alur rilis: tag memicu publish kedua paket dengan versi serempak. Publish
+  `@ktp-go/models` dikunci sampai lisensi bobot disetujui; sementara itu
+  `ktp-go` dapat terbit dan tanpa model terpasang `createKtpOCR()` memberi
+  galat yang jelas.
 - Bobot model diambil saat `prepack` paket model lewat
   `scripts/fetch-models.mjs` (verifikasi hash), tidak pernah masuk Git.
+- Scope npm `@ktp-go` harus dimiliki (organisasi npm bernama `ktp-go`) oleh
+  pemilik sebelum paket model bisa terbit.
 
 ## Diputuskan Anda
 
 - CLI menyalin ke origin sendiri, `base` bawaan `/ktp-go/`.
-- Tiga paket: `ktp-go-core`, `ktp-go-model-default`, `ktp-go`.
+- Dua paket: `ktp-go` dan `@ktp-go/models`.
 - Tanpa opsi tingkat model; satu model adalah bawaan.
 
 ## Keputusan saya (mohon dikoreksi)
 
-- Aset ORT ikut di `ktp-go-model-default`, bukan di core (core tetap kecil).
-- Versi tiga paket serempak, dan tag tunggal memicu semuanya.
-- `ktp-go@0.2.0` memutus API 0.1.x, wajar untuk versi 0.x.
+- Aset ORT ikut di `@ktp-go/models` (ktp-go tetap kecil).
+- `@ktp-go/models` berstatus `optionalDependencies` supaya jalur tanpa model tersedia lewat `--omit=optional`.
+- Versi kedua paket serempak, dan tag tunggal memicu keduanya.
 - Mode integritas bawaan `strict` di paket tipis.
 - Varian aset ORT (SIMD, satu thread) mengikuti yang dipakai sekarang; threaded ORT tetap di luar cakupan.
 - Sebelum merancang rilis paket model, verifikasi lewat `npm publish --dry-run` bahwa ukuran tarball (sekitar 45-60 MB) diterima registry npm; bila tidak, pecah aset ORT ke paket sendiri.
