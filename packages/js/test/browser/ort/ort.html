@@ -1,8 +1,12 @@
 <!doctype html>
-<!-- Task 5 critical check: ORT worker smoke page. Imports the BUILT SDK from
-     /sdk/index.js; the module worker loads ORT assets self-hosted from
-     /wasm/ort/ and the ONNX models from /models/. Results are POSTed to
-     /report and rendered below. -->
+<!-- Task 6: ORT worker smoke page. Two modes via /boot.json:
+     zero-config (default): the BUILT SDK from /sdk/index.js is called with
+     NO options — createKtpOCR() — over the CLI-built asset tree served at
+     /ktp-go/ (base '/ktp-go/', strict integrity), plus a wrong-`base` probe
+     asserting the `npx ktp-go assets` hint.
+     explicit: legacy explicit-options shape (models from /models/,
+     wasm from /wasm/, ORT assets from /wasm/ort/).
+     Results are POSTed to /report and rendered below. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -21,6 +25,12 @@
 <p id="progress">idle</p>
 <table id="results"><thead><tr><th>probe</th><th>status</th><th>elapsed ms</th><th>report / error</th></tr></thead><tbody></tbody></table>
 <pre id="log"></pre>
+<script>
+  fetch('/boot.json')
+    .then((r) => r.json())
+    .then((boot) => { window.__KTP_ORT_MODE__ = boot.mode; })
+    .catch(() => { window.__KTP_ORT_MODE__ = 'zero-config'; });
+</script>
 <script type="module" src="ort-worker.mjs"></script>
 </body>
 </html>

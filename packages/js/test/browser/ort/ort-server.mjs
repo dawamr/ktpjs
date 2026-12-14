@@ -1,12 +1,18 @@
-// Task 6: static server for the ORT worker browser smoke.
+// Task 6: static server for the ORT worker browser smoke. Two modes:
+//   explicit (legacy): /wasm/, /models/, /wasm/ort/ + /config.json
+//   zero-config: the CLI-built asset tree at /ktp-go/ (default when
+//     ASSETS_DIR is set; built by `node packages/js/cli.mjs assets <dir>`
+//     and verified against the manifest before the browser starts).
 // Node built-ins only, binds 127.0.0.1, no network egress. Extends the
-// browser-core server pattern with two extra routes:
+// browser-core server pattern with extra routes:
 //   /wasm/ort/*  -> onnxruntime-web 1.26.0 dist (self-hosted ORT assets)
 //   /models/*    -> repo models/detection + models/recognition ONNX files
 //   /config.json -> the wasm SHA-256 (from the actual dist/wasm build) so the
 //                  smoke can run with integrity: 'strict'
-// Every /wasm/ort/ request is logged (which glue variant ORT actually
-// requests is part of the evidence) and collected into the done report.
+//   /ktp-go/*    -> the zero-config default-path asset tree
+// Every /wasm/ort/ and /ktp-go/ort/ request is logged (which glue variant
+// ORT actually requests is part of the evidence) and collected into the done
+// report.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -33,6 +39,13 @@ while (ortRoot !== path.dirname(ortRoot)) {
 const ORT_DIST = path.join(ortRoot, 'dist');
 const DIST = path.join(ROOT, 'dist', 'browser-ort');
 const RESULTS = path.join(DIST, 'ort-results.jsonl');
+// Zero-config mode: assetsDir points at the CLI-built asset tree
+// (`node packages/js/cli.mjs assets <dir>`); when set, /ktp-go/* is served
+// from it and the page drives the SDK with no options. The tree is verified
+// against the manifest BEFORE the browser starts (see ort-run.mjs). Set at
+// createServer() call time via SET_ASSETS_DIR (module-level so resolvePath,
+// defined outside createServer, sees it).
+let ASSETS_DIR = null;
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -65,6 +78,13 @@ function resolvePath(urlPath) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(rel)) return null; // kind/file only
     return path.join(ROOT, 'models', rel);
   }
+  if (ASSETS_DIR && urlPath.startsWith('/ktp-go/')) {
+    // The CLI tree: ktp-core.wasm, wasm_exec.js, manifest.json,
+    // detection/<file>, recognition/<file>, ort/<file>. No traversal.
+    const rel = urlPath.slice('/ktp-go/'.length);
+    if (!rel || rel.includes('..')) return null;
+    return path.join(ASSETS_DIR, rel);
+  }
   return null;
 }
 /** Served at /config.json: the real SHA-256 of the built ktp-core.wasm so
@@ -74,7 +94,10 @@ function wasmSha256() {
     .update(fs.readFileSync(path.join(ROOT, 'dist', 'wasm', 'ktp-core.wasm')))
     .digest('hex');
 }
-export function createServer() {
+export function createServer(options = {}) {
+  // Zero-config mode is set by the caller (ort-run.mjs) AFTER it builds and
+  // verifies the tree: the env is read at call time, not import time.
+  ASSETS_DIR = options.assetsDir ?? (process.env.KTP_ORT_ASSETS_DIR || null);
   fs.mkdirSync(DIST, { recursive: true });
   fs.writeFileSync(RESULTS, '');
   const state = { results: [], done: null, waiters: [], ortRequests: [] };
@@ -110,12 +133,17 @@ export function createServer() {
       res.end(JSON.stringify({ done: state.done, results: state.results }));
       return;
     }
-    if (url.pathname.startsWith('/wasm/ort/')) {
+    if (url.pathname.startsWith('/wasm/ort/') || url.pathname.startsWith('/ktp-go/ort/')) {
       state.ortRequests.push(url.pathname);
     }
     if (req.method === 'GET' && url.pathname === '/config.json') {
       res.writeHead(200, { 'content-type': MIME['.json'], 'cache-control': 'no-store' });
       res.end(JSON.stringify({ wasmSha256: wasmSha256() }));
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/boot.json') {
+      res.writeHead(200, { 'content-type': MIME['.json'], 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ mode: ASSETS_DIR ? 'zero-config' : 'explicit' }));
       return;
     }
     const file = resolvePath(url.pathname);

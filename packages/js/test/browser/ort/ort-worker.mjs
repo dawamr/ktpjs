@@ -1,15 +1,28 @@
-// Task 6: page-side driver for the ORT worker smoke. Imports
-// the BUILT SDK from /sdk/index.js and runs the REAL pipeline (module worker,
-// ONNX Runtime Web, self-hosted ORT assets, real det/rec ONNX models) over a
-// synthetic canvas. Model + wasm SHA-256 hashes come from models/manifest.json
-// and the server-side /config.json, so the smoke runs integrity: 'strict'.
-// No identity data: the canvas is a synthetic KTP fixture (fictitious
-// SINTETIS values only).
+// Task 6: page-side driver for the ORT worker smoke. Two modes, chosen by
+// the server's boot config (window.__KTP_ORT_MODE__):
+//   'zero-config' (default): the SDK is driven through the new default path
+//     with NO options — `createKtpOCR()` — serving the CLI-built asset tree
+//     at /ktp-go/ (base '/ktp-go/', strict integrity, hashes pinned by the
+//     SDK build itself). Plus one wrong-`base` probe: an init with
+//     base '/ktp-go-missing/' must reject with the actionable
+//     `npx ktp-go assets` hint.
+//   'explicit' (legacy, kept for the pre-zero-config evidence shape):
+//     explicit modelPath/wasmPath/integrity options as before.
+// Imports the BUILT SDK from /sdk/index.js and runs the REAL pipeline
+// (module worker, ONNX Runtime Web, self-hosted ORT assets, real det/rec
+// ONNX models) over a synthetic canvas. No identity data: the canvas is a
+// synthetic KTP fixture (fictitious SINTETIS values only).
 import { createKtpOCR } from '/sdk/index.js';
 
 const MODEL_VERSION = 'pp-ocrv6-small-spike';
+// Mode comes from the server (/boot.json): 'zero-config' serves the CLI
+// asset tree at /ktp-go/, 'explicit' keeps the legacy evidence shape.
+const MODE = await fetch('/boot.json')
+  .then((r) => (r.ok ? r.json() : { mode: 'zero-config' }))
+  .then((b) => b?.mode ?? 'zero-config')
+  .catch(() => 'zero-config');
 /** Models + expected hashes, read from the real models/manifest.json so the
- * smoke cannot drift from the manifest. */
+ * smoke cannot drift from the manifest. Only the explicit mode needs this. */
 async function modelSpecs() {
   const res = await fetch('/models/manifest.json');
   if (!res.ok) throw new Error(`manifest fetch failed: ${res.status}`);
@@ -52,28 +65,42 @@ async function syntheticFixture() {
 }
 async function main() {
   try {
-    const [MODELS, config] = await Promise.all([
-      modelSpecs(),
-      (async () => {
-        const res = await fetch('/config.json');
-        if (!res.ok) throw new Error(`config fetch failed: ${res.status}`);
-        return res.json();
-      })(),
-    ]);
-    const t0 = performance.now();
-    const ocr = await createKtpOCR({
-      modelPath: '/models/',
-      wasmPath: '/wasm/',
-      integrity: 'strict',
-      wasmIntegrity: { sha256: config.wasmSha256 },
-      models: { ...MODELS, modelVersion: MODEL_VERSION },
-    });
-    await post({
-      scenario: 'init',
-      status: 'PASS',
-      elapsedMs: Math.round(performance.now() - t0),
-      report: { moduleWorker: true },
-    });
+    let ocr;
+    if (MODE === 'zero-config') {
+      // The new default path: NO options. base '/ktp-go/', strict
+      // integrity, WASM + model hashes pinned from the SDK's own build.
+      const t0 = performance.now();
+      ocr = await createKtpOCR();
+      await post({
+        scenario: 'init',
+        status: 'PASS',
+        elapsedMs: Math.round(performance.now() - t0),
+        report: { moduleWorker: true, mode: 'zero-config' },
+      });
+    } else {
+      const [MODELS, config] = await Promise.all([
+        modelSpecs(),
+        (async () => {
+          const res = await fetch('/config.json');
+          if (!res.ok) throw new Error(`config fetch failed: ${res.status}`);
+          return res.json();
+        })(),
+      ]);
+      const t0 = performance.now();
+      ocr = await createKtpOCR({
+        modelPath: '/models/',
+        wasmPath: '/wasm/',
+        integrity: 'strict',
+        wasmIntegrity: { sha256: config.wasmSha256 },
+        models: { ...MODELS, modelVersion: MODEL_VERSION },
+      });
+      await post({
+        scenario: 'init',
+        status: 'PASS',
+        elapsedMs: Math.round(performance.now() - t0),
+        report: { moduleWorker: true, mode: 'explicit' },
+      });
+    }
     const t1 = performance.now();
     const result = await ocr.recognize(await syntheticFixture());
     const fields = Object.values(result.fields);
@@ -113,6 +140,30 @@ async function main() {
       elapsedMs: Math.round(performance.now() - t2),
       report: { disposeError },
     });
+    if (MODE === 'zero-config') {
+      // Wrong-`base` probe: an asset fetch under a base with nothing served
+      // must fail with the actionable hint naming `npx ktp-go assets` and
+      // the exact URL (Task 6 browser-level 404 diagnostics probe).
+      const t3 = performance.now();
+      let hintError = null;
+      try {
+        await createKtpOCR({ base: '/ktp-go-missing/' });
+      } catch (e) {
+        hintError = e;
+      }
+      const message = hintError?.message ?? '';
+      const hintOk =
+        hintError !== null &&
+        message.includes('/ktp-go-missing/') &&
+        message.includes('npx ktp-go assets') &&
+        message.includes('base');
+      await post({
+        scenario: 'wrong-base-hint',
+        status: hintOk ? 'PASS' : 'FAIL',
+        elapsedMs: Math.round(performance.now() - t3),
+        report: { errorName: hintError?.name ?? null, message },
+      });
+    }
   } catch (e) {
     await post({
       scenario: 'smoke',

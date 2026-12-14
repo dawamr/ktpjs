@@ -103,6 +103,12 @@ async function init(): Promise<void> {
   }
   const wasmPath = config.wasmPath ?? '/wasm/';
   try {
+    // Fetch + integrity-check the WASM BEFORE importing the glue: a missing
+    // asset (wrong `base`) surfaces through wasmLoader's assetErrorMessage
+    // (URL + status + `npx ktp-go assets` hint) instead of the raw dynamic
+    // import TypeError, which carries no actionable context.
+    const mode = resolveIntegrityMode(config.integrity, config.sha256);
+    const { bytes } = await loadWasm(wasmPath, mode, config.sha256);
     await import(/* @vite-ignore */ `${wasmPath}wasm_exec.js`);
     const GoCtor = (globalThis as Record<string, unknown>).Go as new () => GoWasm;
     if (typeof GoCtor !== 'function') {
@@ -114,8 +120,6 @@ async function init(): Promise<void> {
       return;
     }
     const goInstance = new GoCtor();
-    const mode = resolveIntegrityMode(config.integrity, config.sha256);
-    const { bytes } = await loadWasm(wasmPath, mode, config.sha256);
     const result = await WebAssembly.instantiate(bytes, goInstance.importObject);
     goInstance.run(result.instance);
     goInstanceRan = true;
