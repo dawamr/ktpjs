@@ -15,6 +15,21 @@ Outstanding items carried from spec §12. Resolve with the named evidence or rev
 8. **License for the repo itself** — **decided 2026-12-11: Apache-2.0** (open source). Model weight licenses remain a separate open item.
 9. **NIK two-digit-year century policy** — **Resolved by the owner, 2026-12-10.** A NIK encodes only the last two digits of the birth year, so the century cannot be inferred structurally. The owner decision: accept BOTH century readings, 19YY and 20YY. Month and day checks stay century-independent; leap-day (29 Feb) is valid when either reading is a leap year; the consistency check against `tanggalLahir` (canonical DD-MM-YYYY) emits `NIK_DOB_MISMATCH` only when the day, month, or year matches neither 19YY nor 20YY. No field value is altered. Implemented and tested in `internal/validation/nik.go`; the structural birth date keeps the canonical 20YY reading as a comparison value only, never evidence of the person's birth year.
 
+**Release lock mechanism for decision 3 (added 2026-12-14, Task 7):** the
+`.github/workflows/release.yml` job `publish-models` fails closed: it
+publishes `ktp-go-models` only when the repository variable
+`MODELS_PUBLISH_APPROVED` equals the string `true`. The variable is unset by
+default, so an unapproved repo never publishes weights; when locked the job
+logs the skip and exits 0 so `ktp-go` publishing is unaffected. Flipping the
+variable is the explicit owner sign-off action for this decision.
+
+**Package-name scope (decision 5, 2026-12-14):** `ktp-go-models` is an
+unscoped npm name (free as of 2026-12-14). Its first publish creates the
+name; the npm Trusted Publisher entry (GitHub `dawamr/ktpjs`, workflow
+`release.yml`) must be configured on npm afterwards by the owner. That
+configuration is a manual prerequisite, not something the release workflow
+or this repository can do.
+
 **Phase 4 status note (2026-12-11):** the model spike is implemented and
 recorded in `docs/ROADMAP.md` and `docs/research/phase4-measurements.md`.
 Decision 3 is partially resolved (spike direction approved; per-file

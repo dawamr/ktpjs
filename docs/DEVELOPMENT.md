@@ -62,3 +62,18 @@ GOOS=js GOARCH=wasm go build -o /tmp/ktp-core.wasm ./cmd/wasm
 - Dependencies exact-pinned; floating ranges fail `make check`.
 - `syscall/js` only in `cmd/wasm`, behind `js && wasm`.
 - See `CONTRIBUTING.md` for commit style and the test-data policy.
+
+## Release
+
+Release is tag-driven: pushing `vX.Y.Z` triggers `.github/workflows/release.yml`, which publishes both npm packages (`ktp-go` from `packages/js`, `ktp-go-models` from `packages/models`) with synchronized versions — the tag must match both `package.json` versions. Publishing uses npm Trusted Publishing (GitHub OIDC, no token); each npm package must list `dawamr/ktpjs` + `release.yml` as its Trusted Publisher.
+
+- `ktp-go` tarball is gated to 5 MB max and must contain no `.onnx` and no `dummy-sample` files.
+- `ktp-go-models` tarball (about 33 MB packed, 57 MB unpacked) is gated to a 20-70 MB packed range and must contain exactly the two expected `.onnx` weights plus the ORT Web assets. While the license lock is closed these checks are skipped; the first approved release is their first real run, so run `npm pack --dry-run` in `packages/models` locally before flipping the variable.
+- `ktp-go-models` publish is locked by the repository variable `MODELS_PUBLISH_APPROVED` (fail closed; see `docs/OPEN-DECISIONS.md` decision 3). While unset or not `true`, the job logs a skip and exits 0; `ktp-go` publishing is unaffected.
+- Both jobs publish with `pnpm publish --no-git-checks`, which rewrites the workspace `optionalDependencies` pin (`ktp-go-models: workspace:*`) into a real version range; plain `npm publish` would publish the literal pin.
+
+Prerequisites recorded for the owner (not automatable from this repo):
+
+1. `ktp-go-models` is unscoped and not yet on npm; its first publish must be done manually (it creates the npm name).
+2. After the first publish, configure the npm Trusted Publisher entry for `ktp-go-models` (GitHub `dawamr/ktpjs`, workflow `release.yml`).
+3. When the weights license sign-off is done (decision 3), set the repository variable `MODELS_PUBLISH_APPROVED=true` to unlock model publishing.

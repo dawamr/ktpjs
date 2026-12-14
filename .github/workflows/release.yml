@@ -1,6 +1,10 @@
-# Publish ktp-go to npm when a version tag (vX.Y.Z) is pushed.
+# Publish ktp-go and ktp-go-models to npm when a version tag (vX.Y.Z) is pushed.
 # Uses npm Trusted Publishing (GitHub OIDC): no token or secret is needed.
-# The npm package must list dawamr/ktpjs + release.yml as its Trusted Publisher.
+# Both npm packages must list dawamr/ktpjs + release.yml as their Trusted Publisher.
+# The tag must match BOTH package versions (synchronized releases).
+# ktp-go-models stays locked (no publish) until the repo variable
+# MODELS_PUBLISH_APPROVED == 'true', set only after the weights-license
+# sign-off recorded in docs/OPEN-DECISIONS.md decision 3.
 # Actions are pinned to full commit SHA, same as ci.yml.
 
 name: release
@@ -17,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  publish-core:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -45,15 +49,117 @@ jobs:
       - name: Verify (lint, test, build)
         run: make lint build-wasm test build-js
 
-      - name: Check package contents
+      - name: Dry-run pack (size gate, max 5 MB)
         working-directory: packages/js
         run: |
           npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"
-          if grep -Eq '\.onnx|dummy-sample' "$RUNNER_TEMP/pack.json"; then
-            echo "Forbidden file in tarball" >&2
+          size="$(node -p "require('$RUNNER_TEMP/pack.json')[0].size")"
+          echo "ktp-go tarball size: ${size} bytes"
+          max=$((5 * 1024 * 1024))
+          if [ "${size}" -gt "${max}" ]; then
+            echo "ktp-go tarball ${size} bytes exceeds ${max}-byte gate" >&2
             exit 1
           fi
 
-      - name: Publish
+      - name: Check package contents
         working-directory: packages/js
-        run: npm publish --provenance --access public
+        run: |
+          if grep -Eq '\.onnx|dummy-sample' "$RUNNER_TEMP/pack.json"; then
+            echo "Forbidden file (.onnx or dummy-sample) in ktp-go tarball" >&2
+            exit 1
+          fi
+
+      - name: Publish ktp-go
+        working-directory: packages/js
+        # pnpm publish replaces the workspace:* optionalDependency pin
+        # (ktp-go-models workspace:*) with the real version range that npm
+        # requires; plain `npm publish` would publish the literal pin.
+        run: pnpm publish --no-git-checks --provenance --access public
+
+  publish-models:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+
+      - name: License gate (fail closed)
+        env:
+          MODELS_PUBLISH_APPROVED: ${{ vars.MODELS_PUBLISH_APPROVED }}
+        run: |
+          if [ "${MODELS_PUBLISH_APPROVED}" = "true" ]; then
+            echo "APPROVED=true" >> "$GITHUB_ENV"
+            echo "MODELS_PUBLISH_APPROVED=true; proceeding"
+          else
+            echo "ktp-go-models is locked: weight license not approved (OPEN-DECISIONS #3). Skipping its checks and publish."
+          fi
+
+      - name: Tag must match packages/models version
+        if: env.APPROVED == 'true'
+        run: |
+          pkg="$(node -p "require('./packages/models/package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${pkg}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match packages/models version v${pkg}" >&2
+            exit 1
+          fi
+
+      - name: Verify (lint, test)
+        if: env.APPROVED == 'true'
+        run: make lint test
+
+      - name: Dry-run pack (size gate, packed 20-70 MB)
+        if: env.APPROVED == 'true'
+        working-directory: packages/models
+        # prepack fetches the model weights and ORT assets (network required)
+        # and verifies their SHA-256 before any publish is attempted.
+        run: |
+          npm pack --dry-run --json > "$RUNNER_TEMP/pack-models.json"
+          size="$(node -p "require('$RUNNER_TEMP/pack-models.json')[0].size")"
+          echo "ktp-go-models tarball size: ${size} bytes"
+          min=$((20 * 1024 * 1024))
+          max=$((70 * 1024 * 1024))
+          if [ "${size}" -lt "${min}" ] || [ "${size}" -gt "${max}" ]; then
+            echo "ktp-go-models tarball ${size} bytes outside the expected 20-70 MB packed range" >&2
+            exit 1
+          fi
+
+      - name: Check package contents
+        if: env.APPROVED == 'true'
+        working-directory: packages/models
+        run: |
+          node -e '
+            const pack = require(process.env.RUNNER_TEMP + "/pack-models.json")[0];
+            const files = pack.files.map((f) => f.path);
+            const expect = [
+              "package/README.md",
+              "package/LICENSE",
+              "package/dist/index.js",
+              "package/dist/index.d.ts",
+              "package/dist/manifest.json",
+              "package/assets/detection/PP-OCRv6_det_small.onnx",
+              "package/assets/recognition/PP-OCRv6_rec_small.onnx",
+            ];
+            for (const e of expect) {
+              if (!files.includes(e)) { console.error("missing: " + e); process.exit(1); }
+            }
+            const ort = files.filter((f) => f.startsWith("package/assets/ort/"));
+            if (ort.length === 0) { console.error("missing ORT assets"); process.exit(1); }
+            const onnx = files.filter((f) => f.endsWith(".onnx"));
+            if (onnx.length !== 2) {
+              console.error("expected exactly 2 .onnx files, got: " + onnx.join(", "));
+              process.exit(1);
+            }
+            console.log("ktp-go-models tarball contents OK");
+          '
+
+      - name: Publish ktp-go-models
+        if: env.APPROVED == 'true'
+        working-directory: packages/models
+        run: pnpm publish --no-git-checks --provenance --access public
