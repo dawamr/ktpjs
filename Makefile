@@ -42,6 +42,7 @@ audit: $(GOVULNCHECK)
 .PHONY: test
 test:
 	$(GO) test ./...
+	$(PNPM) --filter ktp-go-models run build
 	$(PNPM) -r test
 
 .PHONY: lint

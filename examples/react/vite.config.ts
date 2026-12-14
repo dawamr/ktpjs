@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 const APP = path.dirname(fileURLToPath(import.meta.url));
 
@@ -23,10 +24,10 @@ function rawOrtAssets(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://localhost');
-        if (!url.pathname.startsWith('/wasm/ort/')) return next();
+        if (!url.pathname.startsWith('/ktp-go/ort/')) return next();
         const name = path.basename(url.pathname);
         if (!/^ort-wasm-[\w.-]+\.(mjs|wasm)$/.test(name)) return next();
-        const file = path.join(APP, 'public', 'wasm', 'ort', name);
+        const file = path.join(APP, 'public', 'ktp-go', 'ort', name);
         if (!fs.existsSync(file)) {
           res.statusCode = 404;
           res.end(`not found: ${name}`);
@@ -56,5 +57,10 @@ export default defineConfig({
   },
   optimizeDeps: {
     exclude: ['ktp-go'],
+  },
+  test: {
+    // Unit tests mock the SDK; resolve it to source so they never need a
+    // built packages/js/dist (absent on a clean checkout).
+    alias: { 'ktp-go': path.resolve(APP, '../../packages/js/src/index.ts') },
   },
 });

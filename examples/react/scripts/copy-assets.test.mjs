@@ -23,7 +23,19 @@ afterAll(() => {
   // dev server, but the test itself never mutates anything outside it.
 });
 
-describe('copy-assets.mjs (ktp-go zero-config layout)', () => {
+// Needs the fetched model weights, the built ktp-go-models manifest and the
+// built WASM; none exist on a clean checkout (they are gitignored), so the
+// suite runs only after `node scripts/fetch-models.mjs`, `make build-wasm`
+// and the ktp-go / ktp-go-models builds.
+const ROOT = path.resolve(APP, '../..');
+const prerequisites = [
+  path.join(ROOT, 'packages/models/assets/detection'),
+  path.join(ROOT, 'packages/models/dist/manifest.json'),
+  path.join(ROOT, 'packages/js/wasm/ktp-core.wasm'),
+];
+const ready = prerequisites.every((p) => fs.existsSync(p));
+
+describe.skipIf(!ready)('copy-assets.mjs (ktp-go zero-config layout)', () => {
   it('produces public/ktp-go/ with the CLI file set and manifest-verified hashes', () => {
     execFileSync(process.execPath, [SCRIPT], { cwd: APP, stdio: 'pipe' });
     const files = [

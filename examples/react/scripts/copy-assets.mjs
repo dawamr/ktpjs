@@ -32,6 +32,7 @@ const KTP_GO_CLI = path.join(ROOT, 'packages', 'js', 'cli.mjs');
 // it already matches the sources: the CLI's idempotence then skips every
 // file (no rewrites), so dev-server rebuilds stay cheap and mtimes prove it.
 const ktpKitDir = path.join(PUBLIC, 'ktp-kit');
+fs.mkdirSync(PUBLIC, { recursive: true });
 for (const entry of fs.readdirSync(PUBLIC)) {
   if (entry === 'ktp-go') continue;
   fs.rmSync(path.join(PUBLIC, entry), { recursive: true, force: true });
