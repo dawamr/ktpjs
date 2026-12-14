@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createKtpOCR } from '../src/createKtpOCR';
+import { WASM_SHA256 } from '../src/generated/wasmSha256';
 import type { KtpOcr, KtpOcrOptions } from '../src/types';
 import { installImageMocks, makeKtpResult } from './helpers';
 
@@ -339,10 +340,9 @@ describe('createKtpOCR', () => {
           sha256: '6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884',
         },
       });
-      expect(config.sha256).toBe(
-        '503c7448659cc265a917b650c4bf53c2e817013e18df701f2ce0ba57e94bfe3b',
-      );
+      expect(config.sha256).toBe(WASM_SHA256);
       expect(config.integrity).toBe('strict');
+      expect(config.sha256).toMatch(/^[0-9a-f]{64}$/);
     });
 
     it('base override changes the fetched asset base', async () => {

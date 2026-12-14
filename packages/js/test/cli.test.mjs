@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -51,7 +52,6 @@ beforeAll(async () => {
   const manifest = {
     schemaVersion: 1,
     base: '/ktp-go/',
-    wasm: { file: 'ktp-core.wasm', sha256: await sha256(join(jsPackageDir, 'wasm/ktp-core.wasm')) },
     ort: {
       dir: 'ort',
       files: ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm'],
@@ -86,7 +86,13 @@ async function runCli(args, env = {}) {
   }
 }
 
-describe('ktp-go assets CLI', () => {
+// The CLI copies the real WASM from packages/js/wasm; without a prior
+// `make build-wasm` + `pnpm --filter ktp-go build` there is nothing to copy.
+const hasWasm = existsSync(
+  resolve(dirname(fileURLToPath(import.meta.url)), '../wasm/ktp-core.wasm'),
+);
+
+describe.skipIf(!hasWasm)('ktp-go assets CLI', () => {
   it('copies the full asset tree with correct hashes on first run', async () => {
     const out = join(workspace, 'out1');
     const { code, stdout } = await runCli(['assets', out]);

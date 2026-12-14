@@ -36,3 +36,5 @@ Thumbs.db
 *.key
 /wasm
 /scratch/
+# Generated WASM SHA-256 module (rebuilt from wasm/ktp-core.wasm, never committed)
+/packages/js/src/generated/

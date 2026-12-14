@@ -37,9 +37,8 @@ describe('MODELS_MANIFEST', () => {
     }
   });
 
-  it('has a 64-hex wasm sha256', () => {
-    expect(MODELS_MANIFEST.wasm.file).toBe('ktp-core.wasm');
-    expect(MODELS_MANIFEST.wasm.sha256).toMatch(HEX64);
+  it('does not embed a WASM hash (the WASM core belongs to ktp-go, which pins it from its own build)', () => {
+    expect(MODELS_MANIFEST).not.toHaveProperty('wasm');
   });
 
   it('lists the exact ORT asset names loaded by the existing ORT E2E', () => {

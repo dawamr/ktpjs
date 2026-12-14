@@ -43,7 +43,7 @@ jobs:
           fi
 
       - name: Verify (lint, test, build)
-        run: make lint test build-wasm build-js
+        run: make lint build-wasm test build-js
 
       - name: Check package contents
         working-directory: packages/js

@@ -17,8 +17,9 @@ it.
   actually loads (`ort-wasm-simd-threaded.jsep.mjs` + `.wasm`, recorded from
   the HeadlessChrome ORT E2E). Never committed.
 - `src/manifest.ts`: generated manifest (model ids, file names, hashes, sizes,
-  WASM hash, ORT asset names). Regenerated at `prepack` from the tracked
-  `models/manifest.json` plus the built `dist/wasm/ktp-core.wasm`.
+  ORT asset names). Regenerated at `prepack` from the tracked
+  `models/manifest.json`. It deliberately records no WASM hash: the WASM core
+  belongs to `ktp-go`, which pins it from its own build output.
 
 ## API
 
@@ -26,7 +27,7 @@ it.
 import { MODELS_MANIFEST, DEFAULT_BASE, resolveAssetPath } from 'ktp-go-models';
 
 MODELS_MANIFEST.base; // '/ktp-go/'
-MODELS_MANIFEST.wasm.sha256; // SHA-256 of ktp-core.wasm
+MODELS_MANIFEST.ort.sha256; // SHA-256 of an ORT asset
 resolveAssetPath(MODELS_MANIFEST.models[0]); // '/ktp-go/detection/PP-OCRv6_det_small.onnx'
 ```
 

@@ -1,4 +1,5 @@
 import { KtpModelLoadError } from './errors';
+import { WASM_SHA256 } from './generated/wasmSha256';
 import type { ModelsManifest } from './types';
 
 /**
@@ -8,6 +9,10 @@ import type { ModelsManifest } from './types';
  * KtpModelLoadError (never a raw module-not-found).
  */
 
+/** SHA-256 of the WASM core this SDK build pins (generated from the built artifact). */
+export function wasmSha256(): string {
+  return WASM_SHA256;
+}
 /** Actionable error for the no-models case; names both fixes. */
 export function defaultAssetsError(): KtpModelLoadError {
   return new KtpModelLoadError(

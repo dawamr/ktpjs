@@ -54,9 +54,12 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json && esbuild dist/worker.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/worker.js && esbuild dist/index.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/index.js",
-    "build:wasm": "node scripts/copy-wasm.mjs",
-    "prepack": "npm run build && npm run build:wasm"
+    "build": "node scripts/copy-wasm.mjs && node scripts/gen-wasm-sha256.mjs && tsc -p tsconfig.build.json && esbuild dist/worker.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/worker.js && esbuild dist/index.js --bundle --format=esm --platform=browser --target=es2020 --allow-overwrite --outfile=dist/index.js",
+    "build:wasm": "node scripts/copy-wasm.mjs && node scripts/gen-wasm-sha256.mjs",
+    "gen:wasm-sha256": "node scripts/gen-wasm-sha256.mjs",
+    "pretest": "node scripts/gen-wasm-sha256.mjs --allow-missing",
+    "pretypecheck": "node scripts/gen-wasm-sha256.mjs --allow-missing",
+    "prepack": "npm run build"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

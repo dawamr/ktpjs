@@ -49,10 +49,9 @@ describe('copy-assets.mjs (ktp-go zero-config layout)', () => {
     for (const model of manifest.models) {
       expect(sha256(path.join(KTP_GO_DIR, model.kind, model.file))).toBe(model.sha256);
     }
-    // The manifest's WASM hash is generated from dist/wasm at package build
-    // time; the local ignored package artifact may be stale if Go was rebuilt
-    // since then. CLI copies the packaged bytes exactly, checked by the CLI's
-    // own idempotence tests.
+    // The manifest records no WASM hash (the WASM belongs to ktp-go, which
+    // pins it from its own build); CLI copies the packaged bytes exactly,
+    // checked by the CLI's own idempotence tests.
   }, 120_000);
 
   it('is idempotent: the second run skips everything (no rewrites)', () => {

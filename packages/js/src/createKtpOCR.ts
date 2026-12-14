@@ -1,4 +1,4 @@
-import { loadDefaultManifest } from './defaultAssets';
+import { loadDefaultManifest, wasmSha256 } from './defaultAssets';
 import { KtpInitError } from './errors';
 import { KtpOcrImpl } from './ktpOcrImpl';
 import type { KtpModelSpec, KtpModels, KtpOcr, KtpOcrOptions, ModelsManifest } from './types';
@@ -60,7 +60,9 @@ async function resolveOptions(options: KtpOcrOptions): Promise<KtpOcrOptions> {
     ...options,
     modelPath: base,
     wasmPath: base,
-    wasmIntegrity: { sha256: manifest.wasm.sha256 },
+    // The WASM hash comes from THIS SDK build (generated from the built
+    // artifact), never from the models manifest: the WASM belongs to ktp-go.
+    wasmIntegrity: { sha256: wasmSha256() },
     integrity: options.integrity ?? 'strict',
     models,
   };

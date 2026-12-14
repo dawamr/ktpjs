@@ -126,7 +126,6 @@ export interface KtpModels {
 export interface ModelsManifest {
   schemaVersion: number;
   base: string;
-  wasm: { file: string; sha256: string };
   ort: { dir: string; files: string[] };
   models: Array<{
     id: string;
