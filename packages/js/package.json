@@ -31,7 +31,11 @@
     }
   },
   "types": "./dist/index.d.ts",
+  "bin": {
+    "ktp-go": "./cli.mjs"
+  },
   "files": [
+    "cli.mjs",
     "dist",
     "wasm",
     "README.md",

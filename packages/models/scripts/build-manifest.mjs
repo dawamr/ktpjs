@@ -7,7 +7,7 @@
 // (both are rebuilt in the same release pipeline, and CI builds the WASM first).
 // Node built-ins only.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -112,6 +112,30 @@ ${modelLines}
 const models = readTrackedManifest();
 const wasmHash = wasmSha256();
 writeFileSync(OUT_PATH, render(models, wasmHash));
+// Also emit a plain JSON manifest next to the compiled dist output so the
+// CLI and any Node tooling can read it without importing TypeScript. The
+// `./manifest.json` export in package.json points here.
+mkdirSync(join(PKG_ROOT, 'dist'), { recursive: true });
+writeFileSync(
+  join(PKG_ROOT, 'dist', 'manifest.json'),
+  JSON.stringify(
+    {
+      schemaVersion: 1,
+      base: DEFAULT_BASE,
+      wasm: { file: 'ktp-core.wasm', sha256: wasmHash },
+      ort: { dir: ORT_DIR, files: ORT_FILES },
+      models: models.map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        file: m.file,
+        sha256: m.sha256,
+        sizeBytes: m.sizeBytes,
+      })),
+    },
+    null,
+    2,
+  ),
+);
 console.log(
   `build-manifest: wrote ${OUT_PATH} (${models.length} models, wasm ${wasmHash.slice(0, 12)}...)`,
 );
