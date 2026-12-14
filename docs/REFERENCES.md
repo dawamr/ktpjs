@@ -100,7 +100,10 @@ so a confidence number there would be meaningless.
    ~0.7-0.9 against agama/status/pekerjaan/region vocabularies; raw spacing is
    kept on kecamatan/kelurahan when letters match. A wrong read close to a valid
    value becomes indistinguishable from a correct one: plan per-field provenance.
-6. **Network behaviour.** No upload/telemetry claimed; traffic is a one-time
+6. **Network behaviour.** No upload/telemetry claimed; the runtime makes no
+   off-origin requests (same-origin assets from `base` only). `wasm_exec.js`
+   is a trust boundary: it is loaded from the same origin before the hash
+   check can run. Traffic is a one-time
    ~7.1 MB model+runtime download, cached via Cache API, then offline. Multi-core
    needs COOP/COEP (`same-origin` / `require-corp`); without it reads are ~3x
    slower. We self-host with SHA-256 and make any fetch explicit.

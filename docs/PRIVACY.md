@@ -49,7 +49,13 @@ suggestions, not confirmed facts.
 
 ## Guarantees and limits
 
-- No image transmission, no telemetry, no network calls at runtime.
+- No image transmission, no telemetry. At runtime the engine makes **no
+  off-origin requests**: it only fetches same-origin assets from `base`
+  (WASM core, models, ONNX Runtime, manifest), each verified by SHA-256
+  before use. Trust boundary: `wasm_exec.js` (the Go runtime shim) is loaded
+  from your own origin **before** the hash check can run, so it must be
+  served from a non-compromised host; a compromised origin (XSS or hijacked
+  host) is outside this guarantee (see `docs/SECURITY.md`).
 - No automatic persistence of images or results (see above).
 - JS cannot guarantee memory zeroing; see the honest limits in
   `docs/SECURITY.md` ("Browser memory lifecycle").

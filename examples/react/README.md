@@ -109,8 +109,11 @@ ktp-kit output (`src/compare/*.test.ts`).
 
 ## Privacy notes
 
-- No upload, no analytics, no network calls at runtime (models were downloaded
-  once by `fetch-models.mjs`).
+- No upload, no analytics. At runtime the app makes no off-origin requests:
+  it only serves same-origin assets (models, WASM, ORT, manifest from
+  `/ktp-go/`; models were downloaded once by `fetch-models.mjs`). Trust
+  boundary: `wasm_exec.js` is loaded from this origin before the hash check
+  runs, so the host must not be compromised.
 - No localStorage/IndexedDB/Cache API writes; nothing persisted (only when
   Compare mode is enabled does ktp-kit cache its own model files, see above).
 - OCR output is unverified. The UI says so persistently: it must be reviewed

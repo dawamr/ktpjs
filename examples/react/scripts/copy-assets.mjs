@@ -27,15 +27,22 @@ const KTP_GO_DIR = path.join(PUBLIC, 'ktp-go');
 // The CLI resolves ktp-go-models from its own location, so run the
 // workspace copy directly (same script the `ktp-go` bin points at).
 const KTP_GO_CLI = path.join(ROOT, 'packages', 'js', 'cli.mjs');
-// Remove the whole generated tree so a stale legacy layout (wasm/, models/,
-// config.json) cannot linger next to the new one. Keep ktp-go/ intact when
-// it already matches the sources: the CLI's idempotence then skips every
-// file (no rewrites), so dev-server rebuilds stay cheap and mtimes prove it.
+// Remove only the directories this script manages (ktp-go and the legacy
+// ktp-kit layout) so a stale legacy tree cannot linger next to the new one,
+// while app-owned files in public/ (favicon, robots.txt, ...) survive.
+// Keep ktp-go/ intact when it already matches the sources: the CLI's
+// idempotence then skips every file (no rewrites), so dev-server rebuilds
+// stay cheap and mtimes prove it.
 const ktpKitDir = path.join(PUBLIC, 'ktp-kit');
 fs.mkdirSync(PUBLIC, { recursive: true });
-for (const entry of fs.readdirSync(PUBLIC)) {
-  if (entry === 'ktp-go') continue;
-  fs.rmSync(path.join(PUBLIC, entry), { recursive: true, force: true });
+// Only ktp-kit/ is wiped up front: the ktp-kit CLI replaces its tree
+// wholesale. ktp-go/ is NOT removed: the CLI's hash check then skips
+// unchanged files, so dev-server rebuilds stay cheap and mtimes prove it.
+fs.rmSync(ktpKitDir, { recursive: true, force: true });
+// The legacy flat layout (public/wasm/, public/models/, public/config.json)
+// was script-managed; remove those leftovers if present.
+for (const legacy of ['wasm', 'models', 'config.json']) {
+  fs.rmSync(path.join(PUBLIC, legacy), { recursive: true, force: true });
 }
 fs.mkdirSync(PUBLIC, { recursive: true });
 execFileSync(process.execPath, [KTP_GO_CLI, 'assets', KTP_GO_DIR], { stdio: 'inherit' });

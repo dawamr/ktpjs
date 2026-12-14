@@ -159,6 +159,35 @@ jobs:
             console.log("ktp-go-models tarball contents OK");
           '
 
+      - name: Verify manifest hashes match packed files
+        if: env.APPROVED == 'true'
+        working-directory: packages/models
+        # The manifest is what the SDK verifies at runtime: recompute every
+        # model SHA-256 from the bytes that are about to be packed and fail
+        # the release on any mismatch (before publish, not after).
+        run: |
+          node -e '
+            const { createHash } = require("crypto");
+            const { readFileSync, existsSync } = require("fs");
+            const manifest = JSON.parse(readFileSync("dist/manifest.json", "utf8"));
+            let checked = 0;
+            for (const model of manifest.models ?? []) {
+              const path = "assets/" + model.kind + "/" + model.file;
+              if (!existsSync(path)) {
+                console.error("manifest model missing from pack: " + path);
+                process.exit(1);
+              }
+              const actual = createHash("sha256").update(readFileSync(path)).digest("hex");
+              if (actual !== model.sha256) {
+                console.error("manifest hash mismatch for " + path + ": expected " + model.sha256 + ", got " + actual);
+                process.exit(1);
+              }
+              checked++;
+            }
+            if (checked === 0) { console.error("manifest lists no models"); process.exit(1); }
+            console.log("manifest hashes verified for " + checked + " model(s)");
+          '
+
       - name: Publish ktp-go-models
         if: env.APPROVED == 'true'
         working-directory: packages/models

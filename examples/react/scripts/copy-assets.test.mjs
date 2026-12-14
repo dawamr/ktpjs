@@ -83,4 +83,31 @@ describe.skipIf(!ready)('copy-assets.mjs (ktp-go zero-config layout)', () => {
   it('keeps the ktp-kit Compare assets', () => {
     expect(fs.existsSync(path.join(PUBLIC, 'ktp-kit', 'sizes.json'))).toBe(true);
   }, 120_000);
+
+  it('keeps unrelated files and skips unchanged ktp-go files', () => {
+    // copy-assets must only manage ktp-go/ and ktp-kit/; other files in
+    // public/ are app-owned and must survive every run.
+    const favicon = path.join(PUBLIC, 'favicon.ico');
+    const robots = path.join(PUBLIC, 'robots.txt');
+    const wasm = path.join(KTP_GO_DIR, 'ktp-core.wasm');
+    fs.writeFileSync(favicon, 'favicon-placeholder');
+    fs.writeFileSync(robots, 'User-agent: *\nDisallow:\n');
+    const wasmMtime = fs.statSync(wasm).mtimeMs;
+    execFileSync(process.execPath, [SCRIPT], { cwd: APP, stdio: 'pipe' });
+    expect(fs.readFileSync(favicon, 'utf8')).toBe('favicon-placeholder');
+    expect(fs.readFileSync(robots, 'utf8')).toBe('User-agent: *\nDisallow:\n');
+    expect(fs.statSync(wasm).mtimeMs).toBe(wasmMtime);
+  }, 120_000);
+
+  it('removes stale script-managed directories but not app files', () => {
+    // ktp-kit/ is script-managed: the ktp-kit CLI replaces it wholesale, so
+    // stale entries inside it must not survive.
+    const ktpKitDir = path.join(PUBLIC, 'ktp-kit');
+    fs.mkdirSync(path.join(ktpKitDir, 'stale'), { recursive: true });
+    fs.writeFileSync(path.join(ktpKitDir, 'stale', 'old.txt'), 'stale');
+    execFileSync(process.execPath, [SCRIPT], { cwd: APP, stdio: 'pipe' });
+    expect(fs.existsSync(path.join(ktpKitDir, 'stale'))).toBe(false);
+    expect(fs.existsSync(path.join(ktpKitDir, 'sizes.json'))).toBe(true);
+    expect(fs.existsSync(path.join(PUBLIC, 'favicon.ico'))).toBe(true);
+  }, 120_000);
 });

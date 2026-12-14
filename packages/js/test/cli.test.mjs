@@ -179,6 +179,50 @@ describe.skipIf(!hasWasm)('ktp-go assets CLI', () => {
     expect(stdout).toContain('--omit=optional');
   });
 
+  it('rejects manifest entries with path separators, .. or absolute paths', async () => {
+    // Craft a manifest (via a fake models dir) whose model.file and ort.files
+    // contain traversal payloads; the CLI must refuse before any join/copy.
+    const badModels = join(workspace, 'bad-models');
+    await mkdir(join(badModels, 'dist'), { recursive: true });
+    const payloads = [
+      '../../etc/passwd',
+      '/etc/passwd',
+      'C:\\Windows\\system32\\config',
+      '..\\..\\win.ini',
+      'sub/dir/model.onnx',
+      'a/../b.onnx',
+    ];
+    for (const payload of payloads) {
+      const manifest = {
+        schemaVersion: 1,
+        base: '/ktp-go/',
+        ort: { dir: 'ort', files: [payload] },
+        models: [{ id: 'det', kind: 'detection', file: payload, sha256: '0'.repeat(64) }],
+      };
+      await writeFile(join(badModels, 'dist/manifest.json'), JSON.stringify(manifest));
+      await writeFile(join(badModels, 'manifest.json'), JSON.stringify(manifest));
+      const out = join(workspace, `out-bad-${payloads.indexOf(payload)}`);
+      const { code, stdout } = await runCli(['assets', out], { KTP_CLI_MODELS_DIR: badModels });
+      expect(code, payload).toBe(1);
+      expect(stdout, payload).toContain('bare file name');
+      // Nothing was written for the malicious entry.
+      expect(existsSync(join(out, 'manifest.json'))).toBe(false);
+    }
+  });
+
+  it('leaves unrelated files in the target directory untouched', async () => {
+    const out = join(workspace, 'out-unrelated');
+    await mkdir(out, { recursive: true });
+    const sentinel = join(out, 'favicon.ico');
+    const robots = join(out, 'robots.txt');
+    await writeFile(sentinel, Buffer.from('favicon-bytes'));
+    await writeFile(robots, Buffer.from('User-agent: *\nDisallow:\n'));
+    const { code } = await runCli(['assets', out]);
+    expect(code).toBe(0);
+    expect(await readFile(sentinel, 'utf8')).toBe('favicon-bytes');
+    expect(await readFile(robots, 'utf8')).toBe('User-agent: *\nDisallow:\n');
+  });
+
   it('defaults the target dir to public/ktp-go relative to cwd', async () => {
     const { code } = await runCli(['assets']);
     expect(code).toBe(0);

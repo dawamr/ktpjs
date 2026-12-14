@@ -5,7 +5,7 @@
 // `ktp-go-models` packages, never from downloads.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +32,7 @@ function resolveModelsDir() {
     // Strip a trailing dist/ so asset paths resolve from the package root.
     const dir = dirname(manifestPath).replace(/[/\\]dist$/, '') || dirname(manifestPath);
     return { dir, manifestPath };
-  } catch (error) {
+  } catch {
     // The export map may not expose ./manifest.json (older installs): fall
     // back to resolving the package root via package.json and probing both
     // dist/manifest.json and a root manifest.json.
@@ -122,6 +122,33 @@ async function main() {
     return;
   }
   entries.push({ source: manifestSource, target: 'manifest.json' });
+
+  // Manifest-supplied file names are interpolated into copy paths: validate
+  // them like modelLoader.ts does for spec.file (no separators, no '..',
+  // absolute paths) before any join, so a tampered manifest cannot escape
+  // the target directory. Fail closed before writing anything.
+  const validateFileName = (label, file) => {
+    if (
+      typeof file !== 'string' ||
+      file.length === 0 ||
+      file.includes('/') ||
+      file.includes('\\') ||
+      file.includes('..') ||
+      resolve(file) === file ||
+      /^[a-zA-Z]:/.test(file)
+    ) {
+      console.error(
+        `ktp-go: manifest ${label} ${JSON.stringify(file)} must be a bare file name (no '/', '\\\\' or '..')`,
+      );
+      process.exit(1);
+    }
+  };
+  for (const model of manifest.models ?? []) {
+    validateFileName(`models[].file for ${model.kind}`, model.file);
+  }
+  for (const file of manifest.ort?.files ?? []) {
+    validateFileName('ort.files[] entry', file);
+  }
 
   for (const model of manifest.models ?? []) {
     entries.push({

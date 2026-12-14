@@ -49,6 +49,13 @@ TypeScript yang menjalankan ONNX Runtime Web. Keputusan arsitektur ada di
 ## 🔐 Sikap privasi
 
 - Gambar **tidak pernah** meninggalkan perangkat.
+- Runtime **tidak melakukan permintaan keluar origin (egress)**: hanya aset
+  same-origin dari `base` yang diambil (WASM, model, ORT, manifest), dan
+  semua diverifikasi SHA-256 sebelum dipakai. Ada dua batas kepercayaan yang
+  perlu diketahui: `wasm_exec.js` (runtime Go) dimuat dari origin sendiri
+  **sebelum** cek hash bisa berjalan, dan seluruh rantai aset mengandalkan
+  host yang tidak dibajak. Kompromi origin (XSS atau host dibajak) berada di
+  luar jaminan ini; lihat `docs/SECURITY.md`.
 - Hasil OCR **belum terverifikasi** (`meta.verification = "unverified"`).
 - Validasi NIK hanya **struktural**. Ini bukan verifikasi identitas.
 - Aplikasi pemanggil **wajib** membiarkan pengguna meninjau dan memperbaiki

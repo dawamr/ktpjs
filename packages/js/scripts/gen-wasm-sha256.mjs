@@ -6,7 +6,11 @@
 // same bytes yield the same file. The build (`pnpm --filter ktp-go build`)
 // runs this script first so tsc always sees the module; a missing WASM
 // fails with a clear "run make build-wasm" message instead of a cryptic
-// compile error. Node built-ins only.
+// compile error. `--allow-missing` (pretest/pretypecheck) writes an
+// all-zero placeholder hash so the unit tests still have the module; the
+// release `build` never passes the flag and fails instead. A placeholder
+// (empty or all-zero-hash artifact, e.g. `copy-wasm` output of an empty
+// build) is also refused without the flag, so a broken core never ships.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -15,23 +19,28 @@ import { fileURLToPath } from 'node:url';
 const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const wasmPath = join(packageDir, 'wasm', 'ktp-core.wasm');
 const outPath = join(packageDir, 'src', 'generated', 'wasmSha256.ts');
-// `--allow-missing` (used by pretest/pretypecheck): without a built WASM the
-// unit tests still need the module, so write an all-zero placeholder hash.
-// The release `build` never passes the flag and fails instead.
 const allowMissing = process.argv.includes('--allow-missing');
+const ZERO = '0'.repeat(64);
+// The SHA-256 of an empty file: what a placeholder/empty artifact hashes to.
+const EMPTY_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 let sha256;
+let missing = false;
 try {
   sha256 = createHash('sha256')
     .update(await readFile(wasmPath))
     .digest('hex');
+  missing = sha256 === ZERO || sha256 === EMPTY_SHA256;
 } catch {
+  missing = true;
+}
+if (missing) {
   if (!allowMissing) {
     console.error(
-      'gen-wasm-sha256: packages/js/wasm/ktp-core.wasm is missing. Run `make build-wasm` then `pnpm --filter ktp-go build:wasm` first.',
+      'gen-wasm-sha256: packages/js/wasm/ktp-core.wasm is missing or a placeholder (empty / all-zero hash). Run `make build-wasm` then `pnpm --filter ktp-go build:wasm` first. (--allow-missing writes a placeholder, for tests only.)',
     );
     process.exit(1);
   }
-  sha256 = '0'.repeat(64);
+  sha256 = ZERO;
   console.warn('gen-wasm-sha256: WASM missing, wrote a placeholder hash (tests only).');
 }
 await mkdir(dirname(outPath), { recursive: true });

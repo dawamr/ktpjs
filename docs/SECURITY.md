@@ -11,8 +11,12 @@ core, and the host app's form data.
 Threats:
 
 1. **Image exfiltration.** Any path that sends the image (or a derivative)
-   off the device. Mitigation: no network calls at runtime; models and WASM
-   load only from configured, self-hosted paths; no default remote URL.
+   off the device. Mitigation: the runtime makes no off-origin requests; it
+   only fetches same-origin assets from the configured `base` (models, WASM,
+   ORT, manifest), each SHA-256-verified before use; no default remote URL.
+   Residual risk: `wasm_exec.js` (the Go runtime shim) is loaded from your
+   own origin before the hash check can run, so it must be served from a
+   non-compromised host; a hijacked origin is outside this guarantee.
 2. **Malicious or tampered model.** A substituted model file could alter
    extraction behavior. Mitigation: SHA-256 manifest verified with WebCrypto
    before a model reaches the runtime; `integrity: 'strict'` refuses on
