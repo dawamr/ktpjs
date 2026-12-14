@@ -13,6 +13,11 @@ From the repo root:
 pnpm install          # installs the workspace, including this package
 node scripts/fetch-models.mjs   # downloads + SHA-256-verifies the models into models/ (download-time network only)
 make build            # dist/wasm/ktp-core.wasm + wasm_exec.js + the built JS SDK
+# Temporary step until the WASM hash stops being committed in the models
+# manifest (coordinator-tracked design fix): sync the manifest with the
+# locally built WASM so strict integrity matches the bytes you just built.
+node packages/models/scripts/build-manifest.mjs
+pnpm --filter ktp-go-models build
 ```
 
 ## Run
@@ -25,14 +30,16 @@ Dev server: http://127.0.0.1:5180 (fixed, `strictPort`). Production build +
 preview: `make build-example-react` then `pnpm --filter @internal/example-react
 preview` on http://127.0.0.1:5181.
 
-`predev` runs `scripts/copy-assets.mjs`, which copies the self-hosted assets
-into `public/` (gitignored, never committed): `dist/wasm/ktp-core.wasm` +
-`wasm_exec.js`, the ORT assets the SDK actually requests
-(`ort-wasm-simd-threaded.jsep.{mjs,wasm}`), the two verified ONNX models plus
-`models/manifest.json`, and `config.json` with the SHA-256 of the built wasm.
-It verifies every model hash against the manifest before copying and fails
-with a clear message when something is missing or stale. The app runs the SDK
-with `integrity: 'strict'`.
+`predev` runs `scripts/copy-assets.mjs`, which delegates to the
+`ktp-go assets` CLI to copy the self-hosted assets into
+`public/ktp-go/` (gitignored, never committed): `ktp-core.wasm` +
+`wasm_exec.js`, the two verified ONNX models under `detection/` and
+`recognition/`, the ORT assets under `ort/`, and `manifest.json` with the
+SHA-256 hashes. The CLI verifies hashes and skips files that already match,
+so repeated runs are cheap. The app then calls `createKtpOCR()` with no
+asset options: the SDK resolves everything from the installed
+`ktp-go-models` manifest at the default base `/ktp-go/`, with
+`integrity: 'strict'`.
 
 ## What it proves
 

@@ -17,10 +17,16 @@ import { useKtpOcr } from './useKtpOcr';
 const ERROR_HINTS: Array<[new (message: string) => KtpOcrError, string]> = [
   [
     KtpIntegrityError,
-    'A SHA-256 integrity check failed. Re-run the asset copy step (`node scripts/copy-assets.mjs`) and reload.',
+    "A SHA-256 integrity check failed. Re-run `npx ktp-go assets` (or the example's asset step) and reload.",
   ],
-  [KtpModelLoadError, 'A model file could not be loaded. Re-run the asset copy step and reload.'],
-  [KtpInitError, 'Initialization failed. Check that the dev server serves /wasm and /models.'],
+  [
+    KtpModelLoadError,
+    'A model file could not be loaded. Run `npx ktp-go assets` to copy the runtime assets into public/ktp-go/ and check the `base` option (default `/ktp-go/`).',
+  ],
+  [
+    KtpInitError,
+    'Initialization failed. Run `npx ktp-go assets` to copy the runtime assets into public/ktp-go/ and check that the dev server serves /ktp-go/.',
+  ],
   [KtpUnsupportedInputError, 'This input is not a supported image.'],
   [KtpRecognitionError, 'Recognition failed mid-run.'],
   [KtpDisposedError, 'The engine was disposed (StrictMode remount or unmount). Reload the page.'],
