@@ -5,8 +5,9 @@ SHA-256 manifest, and the self-hosted ONNX Runtime Web assets.
 
 **Not published yet.** The weight license is unverified
 (`docs/OPEN-DECISIONS.md`, decision 3); this package must not be published
-until the per-file weights license is owner-signed-off. `ktp-go` works without
-it.
+until the per-file weights license is owner-signed-off. While locked, the
+repository variable `MODELS_PUBLISH_APPROVED` stays unset and the release
+workflow skips this package. `ktp-go` works without it.
 
 ## What is inside (after `prepack`)
 
@@ -20,6 +21,23 @@ it.
   ORT asset names). Regenerated at `prepack` from the tracked
   `models/manifest.json`. It deliberately records no WASM hash: the WASM core
   belongs to `ktp-go`, which pins it from its own build output.
+- `dist/manifest.json`: the same manifest as JSON, exported as
+  `./manifest.json` and copied into the web-servable directory by
+  `npx ktp-go assets`.
+
+## Install
+
+While the package is unpublished, build it from the repo:
+
+```sh
+node scripts/fetch-models.mjs   # downloads + SHA-256-verifies the weights
+pnpm --filter ktp-go-models build
+```
+
+On npm (after the first publish), it is an `optionalDependency` of `ktp-go`:
+`npm i ktp-go` installs it by default; `npm i ktp-go --omit=optional` skips it
+(you then serve the models yourself via the explicit `models`/`modelPath`
+options).
 
 ## API
 
@@ -27,7 +45,7 @@ it.
 import { MODELS_MANIFEST, DEFAULT_BASE, resolveAssetPath } from 'ktp-go-models';
 
 MODELS_MANIFEST.base; // '/ktp-go/'
-MODELS_MANIFEST.ort.sha256; // SHA-256 of an ORT asset
+MODELS_MANIFEST.models[0].sha256; // SHA-256 of the det weights
 resolveAssetPath(MODELS_MANIFEST.models[0]); // '/ktp-go/detection/PP-OCRv6_det_small.onnx'
 ```
 

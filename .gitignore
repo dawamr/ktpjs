@@ -38,3 +38,6 @@ Thumbs.db
 /scratch/
 # Generated WASM SHA-256 module (rebuilt from wasm/ktp-core.wasm, never committed)
 /packages/js/src/generated/
+# Fetched model weights and copied ORT assets of ktp-go-models (prepack
+# artifacts, verified with SHA-256, never committed)
+/packages/models/assets/

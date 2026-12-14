@@ -31,7 +31,11 @@ Not persisted by the SDK, but the host app controls:
 Model files and `ktp-core.wasm` are fetched from self-hosted paths configured
 by the host app and cached only via the standard HTTP cache. Clearing the
 browser cache removes them. The SDK never writes them to Cache API or
-IndexedDB.
+IndexedDB. The default path serves them from the app's own origin
+(`npx ktp-go assets` into `public/ktp-go/`, base `/ktp-go/`); no third-party
+host is contacted by default. When the host serves assets from its own CDN
+via the `base` option, the requests go to that CDN origin instead; the SDK
+still adds no tracking and makes no other requests.
 
 ## What the output is, and is not
 

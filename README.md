@@ -127,20 +127,37 @@ Tab **Review** menampilkan hasil per field untuk ditinjau dan dikoreksi. Tab
 **Compare** membandingkan keluaran dengan [`ktp-kit`](https://www.npmjs.com/package/ktp-kit),
 yang hanya menjadi devDependency contoh dan tidak pernah disalin kodenya.
 
+### Pakai SDK di aplikasi Anda
+
+```sh
+npm install ktp-go
+npx ktp-go assets               # salin aset ke public/ktp-go/
+```
+
+```ts
+import { createKtpOCR } from 'ktp-go';
+
+const ocr = await createKtpOCR(); // base /ktp-go/, integritas strict
+```
+
+Detail, opsi eksplisit 0.1.x, jalur tanpa model, dan catatan Laravel Inertia
+ada di [`packages/js/README.md`](packages/js/README.md).
+
 ## 🗂️ Struktur repositori
 
-| Path                                                                       | Fungsi                                                                                              |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `pkg/ktp`                                                                  | Kontrak hasil publik Go (field, status, peringatan).                                                |
-| `internal/{image,detection,recognition,layout,parser,validation,pipeline}` | Paket logika Go: pra-proses, deteksi, pengenalan, rekonstruksi baris, parser, validasi, orkestrasi. |
-| `cmd/wasm`                                                                 | Adaptor browser, build tag `js && wasm`. Satu-satunya pengguna `syscall/js`.                        |
-| `cmd/native`                                                               | Stub entri build native (opsional).                                                                 |
-| `cmd/synthgen`                                                             | Generator fixture tata letak KTP sintetis dan deterministik (nilai fiktif `SINTETIS`).              |
-| `packages/js`                                                              | SDK TypeScript `ktp-go` (worker + runner ORT Web).                                                  |
-| `examples/react`                                                           | Aplikasi contoh React + Vite dengan tab Review dan Compare.                                         |
-| `models/`                                                                  | Hanya `manifest.json`. Berkas biner tidak pernah masuk Git.                                         |
-| `scripts/`                                                                 | Pemeriksaan rantai pasok dan dokumen.                                                               |
-| `docs/`                                                                    | Arsitektur, keamanan, privasi, pipeline, model, panduan dev, dan ADR.                               |
+| Path                                                                       | Fungsi                                                                                                                     |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `pkg/ktp`                                                                  | Kontrak hasil publik Go (field, status, peringatan).                                                                       |
+| `internal/{image,detection,recognition,layout,parser,validation,pipeline}` | Paket logika Go: pra-proses, deteksi, pengenalan, rekonstruksi baris, parser, validasi, orkestrasi.                        |
+| `cmd/wasm`                                                                 | Adaptor browser, build tag `js && wasm`. Satu-satunya pengguna `syscall/js`.                                               |
+| `cmd/native`                                                               | Stub entri build native (opsional).                                                                                        |
+| `cmd/synthgen`                                                             | Generator fixture tata letak KTP sintetis dan deterministik (nilai fiktif `SINTETIS`).                                     |
+| `packages/js`                                                              | SDK TypeScript `ktp-go` (worker + runner ORT Web + CLI `ktp-go assets`).                                                   |
+| `packages/models`                                                          | Paket model `ktp-go-models`: bobot PP-OCRv6, manifest hash, aset ORT Web (dipakai sebagai _optional dependency_ `ktp-go`). |
+| `examples/react`                                                           | Aplikasi contoh React + Vite dengan tab Review dan Compare.                                                                |
+| `models/`                                                                  | Hanya `manifest.json`. Berkas biner tidak pernah masuk Git.                                                                |
+| `scripts/`                                                                 | Pemeriksaan rantai pasok dan dokumen.                                                                                      |
+| `docs/`                                                                    | Arsitektur, keamanan, privasi, pipeline, model, panduan dev, dan ADR.                                                      |
 
 ## 📚 Dokumentasi
 

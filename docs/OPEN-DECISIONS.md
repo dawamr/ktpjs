@@ -30,6 +30,14 @@ name; the npm Trusted Publisher entry (GitHub `dawamr/ktpjs`, workflow
 configuration is a manual prerequisite, not something the release workflow
 or this repository can do.
 
+**Model-package install lock (2026-12-14, easy integration):** until
+decision 3 is signed off, `ktp-go-models` is not on npm. Consumers in the
+repo take the weights via `node scripts/fetch-models.mjs`; the package is
+wired as an `optionalDependency` of `ktp-go` so the future `npm i ktp-go`
+path works, and `npm i ktp-go --omit=optional` stays the supported no-model
+path. `createKtpOCR()` without options fails with an actionable error when
+the package is absent and no explicit `models`/`modelPath` is given.
+
 **Phase 4 status note (2026-12-11):** the model spike is implemented and
 recorded in `docs/ROADMAP.md` and `docs/research/phase4-measurements.md`.
 Decision 3 is partially resolved (spike direction approved; per-file

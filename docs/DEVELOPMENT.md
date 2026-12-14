@@ -23,6 +23,21 @@ pnpm install         # workspace install
 make tools           # golangci-lint + govulncheck into .bin/
 ```
 
+## Two-package workspace
+
+| Package      | Path              | npm name        | Contents                                                              |
+| ------------ | ----------------- | --------------- | --------------------------------------------------------------------- |
+| SDK          | `packages/js`     | `ktp-go`        | TS SDK, worker, `ktp-core.wasm`, `wasm_exec.js`, CLI `ktp-go assets`  |
+| Model assets | `packages/models` | `ktp-go-models` | PP-OCRv6 det/rec weights (fetched at `prepack`), manifest, ORT assets |
+
+`ktp-go-models` is an `optionalDependency` of `ktp-go` (workspace pin
+`workspace:*` in the repo; a synchronized version range on npm). Weights never
+enter Git: `packages/models/assets/` is gitignored and refilled by
+`node scripts/fetch-models.mjs` with SHA-256 verification. `ktp-go-models`
+publish is license-locked (repository variable `MODELS_PUBLISH_APPROVED`,
+`docs/OPEN-DECISIONS.md` decision 3); while locked, take the models from the
+repo via `node scripts/fetch-models.mjs`.
+
 ## Make targets
 
 | Target                    | What it does                                                                |

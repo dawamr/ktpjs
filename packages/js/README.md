@@ -24,8 +24,10 @@ formulir otomatis.
 >   pemanggil wajib membiarkan pengguna meninjau dan memperbaiki setiap field.
 > - **Belum ada klaim akurasi.** Akurasi pada KTP asli belum diukur dengan data
 >   kebenaran.
-> - **Bobot model tidak dibundel.** Anda men-host sendiri modelnya. Lisensi per
->   berkas bobot **terpisah dan belum disetujui**.
+> - **Bobot model punya lisensi terpisah yang belum disetujui.** Paket model
+>   `ktp-go-models` belum diterbitkan ke npm; selama lisensi bobot belum
+>   disetujui, ambil model dari repositori dengan
+>   `node scripts/fetch-models.mjs`.
 
 ## ✨ Fitur
 
@@ -34,50 +36,65 @@ formulir otomatis.
 - ⚡ **Berjalan di Web Worker.** Antarmuka utama tidak terblokir.
 - 🧾 **Hasil jujur.** Tiap field membawa `value`, `raw`, `confidence`, `status`
   dan `warnings`.
-- 🛡️ **Integritas terjaga.** WASM dan model bisa diverifikasi SHA-256, dengan
-  mode fail closed.
+- 🛡️ **Integritas terjaga.** WASM dan model diverifikasi SHA-256; mode `strict`
+  bawaan menolak (fail closed) saat hash tidak cocok.
 - 🧩 **Bertipe penuh.** Tipe TypeScript untuk opsi dan hasil sudah disertakan.
+- 📦 **Aset dari origin sendiri.** CLI `ktp-go assets` menyalin WASM, model, dan
+  aset ONNX Runtime Web ke direktori publik aplikasi Anda. Tidak ada permintaan
+  pihak ketiga saat runtime.
 
 ## 📦 Instalasi
 
 ```sh
-pnpm add ktp-go
-# atau: npm install ktp-go
+npm install ktp-go
+# atau: pnpm add ktp-go
 ```
 
-Paket berisi `dist/` (JS dan worker ESM) serta `wasm/` (`ktp-core.wasm` dan
-`wasm_exec.js`).
+`ktp-go` berisi `dist/` (JS dan worker ESM), `wasm/` (`ktp-core.wasm` dan
+`wasm_exec.js`), dan CLI `ktp-go`. Bobot model dan aset ONNX Runtime Web ada di
+paket `ktp-go-models`, dipasang sebagai _optional dependency_: `npm i ktp-go`
+sudah menyertakannya. Jalur tanpa model: `npm i ktp-go --omit=optional` (lihat
+[Pemakaian advance](#-pemakaian-advance)).
+
+Selama `ktp-go-models` belum diterbitkan ke npm (kunci lisensi bobot, lihat
+`docs/OPEN-DECISIONS.md` keputusan 3), instal dari repositori dengan
+`node scripts/fetch-models.mjs` untuk mengambil dan memverifikasi bobot.
+
+Salin aset ke direktori publik Anda (default `public/ktp-go`):
+
+```sh
+npx ktp-go assets
+```
+
+CLI ini idempoten: berkas yang sudah ada dan hash-nya cocok dilewati, jadi aman
+dipanggil berulang (misalnya di `postinstall`). Bila paket model tidak terpasang,
+CLI keluar dengan kode 1 dan pesan yang menjelaskan cara memperbaikinya.
 
 ## 🚀 Pemakaian
 
 ### Versi ringkas
 
-Opsi minimum: lokasi model dan hash-nya. Sisanya memakai default (`wasmPath`
-`/wasm/`, mode integritas `off`).
+Setelah `npm i ktp-go` dan `npx ktp-go assets`, tanpa konfigurasi:
 
 ```ts
 import { createKtpOCR } from 'ktp-go';
 
-const ocr = await createKtpOCR({
-  modelPath: '/models/',
-  models: {
-    det: { file: 'det.onnx', sha256: '<sha256-det>' },
-    rec: { file: 'rec.onnx', sha256: '<sha256-rec>' },
-  },
-});
-
+const ocr = await createKtpOCR(); // base /ktp-go/, integritas strict
 const result = await ocr.recognize(file); // File | Blob | ImageBitmap | canvas
 console.log(result.fields.nama.value, result.fields.nik.status);
 
 ocr.dispose();
 ```
 
-> Tanpa opsi `models`, SDK memakai runner tiruan lama (hanya gema sintetis,
-> tanpa model dan tanpa OCR sungguhan). Selalu isi `models` untuk OCR nyata.
+Tanpa argumen, SDK memakai `base: '/ktp-go/'`, hash WASM dan model dari
+manifest `ktp-go-models`, dan mode integritas `strict`. Aset dicari di
+`/ktp-go/` dari origin Anda sendiri (hasil `npx ktp-go assets`).
 
 ### Versi advance
 
-Integritas ketat, pembatalan, penanganan error, dan pembacaan peringatan.
+Opsi eksplisit, pembatalan, penanganan error, dan jalur tanpa model. Semua opsi
+0.1.x tetap berlaku (`modelPath`, `models`, `wasmPath`, `integrity`,
+`wasmIntegrity`, `signal`); panggilan tanpa opsi hanyalah tambahan baru.
 
 ```ts
 import {
@@ -155,6 +172,48 @@ try {
 Catatan: hasil selalu `unverified`. Tampilkan setiap field kepada pengguna untuk
 ditinjau sebelum dikirim.
 
+#### Opsi `base` dan `integrity` di jalur tanpa konfigurasi
+
+`base` hanya berlaku saat `models`/`modelPath` tidak diberikan (misalnya untuk
+CDN atau subfolder sendiri); menggabungkan `base` dengan `models`/`modelPath`
+ditolak dengan `KtpInitError`. `integrity` menerima `'strict'` (bawaan) atau
+`'off'`. Contoh dengan CDN sendiri:
+
+```ts
+const ocr = await createKtpOCR({ base: 'https://cdn.contoh.id/ktp-go/' });
+```
+
+#### Jalur tanpa model (`--omit=optional`)
+
+Tanpa `ktp-go-models`, sediakan model sendiri lewat opsi eksplisit:
+
+```sh
+npm i ktp-go --omit=optional
+```
+
+```ts
+const ocr = await createKtpOCR({
+  modelPath: '/models/',
+  models: {
+    det: { file: 'det.onnx', sha256: '<sha256-det>' },
+    rec: { file: 'rec.onnx', sha256: '<sha256-rec>' },
+  },
+});
+```
+
+Bila `ktp-go-models` tidak terpasang dan `models`/`modelPath` tidak diberikan,
+`createKtpOCR()` menolak dengan `KtpModelLoadError` yang menyebut kedua cara
+memperbaiki: pasang paket model (`npm i ktp-go`) atau berikan `models`/`modelPath`
+eksplisit.
+
+#### Galat pemuatan aset
+
+Permintaan aset yang mengembalikan 404, status non-OK, atau isi HTML (misalnya
+fallback SPA karena `base` salah) menghasilkan `KtpModelLoadError` /
+`KtpInitError` yang menyebut URL yang diminta, statusnya, dan saran:
+`run \`npx ktp-go assets\` to copy assets into your public directory and check
+the \`base\` option (default \`/ktp-go/\`)`.
+
 ## 🗂️ Field hasil
 
 `nik` · `nama` · `tempatLahir` · `tanggalLahir` · `jenisKelamin` · `alamat` ·
@@ -177,33 +236,87 @@ validasi struktural gagal dan teks mentah tetap disimpan.
 ## 🧰 Yang harus Anda sediakan
 
 SDK **tidak** memuat aset pihak ketiga saat runtime. Sajikan dari origin
-sendiri:
+sendiri. Dengan jalur bawaan, `npx ktp-go assets` menyiapkan semuanya di
+`public/ktp-go/`:
 
-1. **WASM.** Salin dari paket ke direktori publik:
-
-   ```sh
-   cp node_modules/ktp-go/wasm/* public/wasm/
-   ```
-
-2. **Bobot model (ONNX)** di bawah `modelPath`, dengan struktur
-   `detection/<file>` dan `recognition/<file>`.
-3. **Aset ONNX Runtime Web** (opsional) di `${wasmPath}ort/`, atau atur
-   `models.ortWasmPath`.
-4. **Manifest SHA-256** model, misalnya `models/manifest.json` dari repositori,
-   agar integritas bisa diverifikasi.
+```
+public/ktp-go/
+├── ktp-core.wasm
+├── wasm_exec.js
+├── detection/PP-OCRv6_det_small.onnx
+├── recognition/PP-OCRv6_rec_small.onnx
+├── ort/ort-wasm-simd-threaded.jsep.mjs
+├── ort/ort-wasm-simd-threaded.jsep.wasm
+└── manifest.json
+```
 
 Path harus same-origin atau ramah CORS. Worker dimuat sebagai module worker
 dari `dist/worker.js`.
+
+## 🏗️ Laravel Inertia
+
+Aplikasi Laravel + Inertia + Vite memakai jalur bawaan. Tiga langkah:
+
+1. **Abaikan aset yang dihasilkan** di `.gitignore`:
+
+   ```
+   public/ktp-go/
+   ```
+
+2. **Salin aset otomatis** dengan skrip `postinstall` (atau `predev`) di
+   `package.json`:
+
+   ```json
+   {
+     "scripts": {
+       "postinstall": "ktp-go assets"
+     }
+   }
+   ```
+
+   CLI idempoten, jadi tiap `composer install && npm install` memastikan aset
+   di `public/ktp-go/` mutakhir tanpa menyalin ulang berkas yang cocok.
+
+3. **Cache header Nginx** untuk `/ktp-go/` (berkas diverifikasi hash, jadi
+   aman di-cache lama):
+
+   ```nginx
+   location /ktp-go/ {
+       add_header Cache-Control "public, max-age=31536000, immutable";
+   }
+   ```
+
+**CSP bila memakai CDN sendiri lewat `base`:** tambahkan origin CDN ke
+`connect-src` (fetch WASM/model/ORT) dan `script-src` (`wasm_exec.js` dan
+modul ORT `.mjs` yang dimuat worker), plus `'wasm-unsafe-eval'` untuk kompilasi
+WASM. Contoh:
+
+```
+script-src 'self' https://cdn.contoh.id 'wasm-unsafe-eval';
+connect-src 'self' https://cdn.contoh.id;
+worker-src 'self';
+```
+
+Perhatikan: `fetch` aset memakai `redirect: 'error'`, jadi CDN tidak boleh
+mengalihkan permintaan. Aplikasi di subfolder memakai `base` absolut yang
+sesuai (misalnya `/subfolder/ktp-go/`); tidak ada deteksi otomatis.
+
+## 🔄 Kompatibilitas 0.1.x
+
+Kode yang sudah memakai opsi eksplisit (`modelPath`, `models`, `wasmPath`,
+`integrity`, `wasmIntegrity`, `signal`) berperilaku identik di versi ini;
+hanya panggilan tanpa opsi yang baru. Tidak ada perubahan yang memutus.
 
 ## 🛡️ Keamanan dan integritas
 
 - `ktp-core.wasm` diambil dengan `fetch(..., { redirect: 'error' })`, sehingga
   host yang dikompromikan tidak bisa mengalihkan permintaan ke origin lain.
 - Verifikasi memakai SHA-256 WebCrypto. Mode `strict` menolak (fail closed)
-  saat hash tidak cocok. Tanpa `wasmIntegrity.sha256`, mode default `off`, dan
-  `strict` tanpa hash adalah error init, bukan lolos diam-diam.
-- Cakupan integritas hanya `ktp-core.wasm`. `wasm_exec.js` dieksekusi sebelum
-  pemeriksaan dan berada di luar cakupan, jadi sajikan dari origin tepercaya.
+  saat hash tidak cocok. Tanpa hash tercatat, `strict` adalah error init, bukan
+  lolos diam-diam; `off` mematikan pemeriksaan.
+- Cakupan integritas: `ktp-core.wasm` dan kedua model ONNX. `wasm_exec.js`
+  dieksekusi sebelum pemeriksaan dan berada di luar cakupan, jadi sajikan dari
+  origin tepercaya.
 - Paket ini **tidak** menyimpan gambar atau hasil: tidak ada IndexedDB,
   localStorage atau Cache API. Hanya HTTP cache standar untuk aset.
 
@@ -216,11 +329,13 @@ dan [`docs/SECURITY.md`](https://github.com/dawamr/ktpjs/blob/main/docs/SECURITY
 ## 📄 Lisensi
 
 - Kode SDK: [Apache-2.0](LICENSE).
-- Bobot OCR (PP-OCRv6 dan sejenisnya) **tidak** ada di paket ini dan memiliki
-  lisensi sendiri yang belum disetujui. Periksa dokumentasi model di
-  repositori sebelum memakai atau mendistribusikannya.
+- Bobot OCR (PP-OCRv6) ada di paket `ktp-go-models` dengan lisensi per berkas
+  yang **belum disetujui**; paket itu tidak diterbitkan sampai lisensinya
+  disetujui pemilik. Periksa dokumentasi model di repositori sebelum memakai
+  atau mendistribusikannya.
 
 ## 🔗 Tautan
 
 - Repositori: https://github.com/dawamr/ktpjs
+- Paket model: [`packages/models`](https://github.com/dawamr/ktpjs/tree/main/packages/models)
 - Laporkan masalah: https://github.com/dawamr/ktpjs/issues

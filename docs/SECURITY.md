@@ -91,3 +91,16 @@ img-src 'self' blob:;
 `wasm-unsafe-eval` is required for WASM compilation; `worker-src 'self'` for
 the SDK worker; `connect-src 'self'` for self-hosted model and WASM fetches.
 No remote origins are needed at runtime.
+
+**Custom CDN via `base`:** when assets are served from a CDN origin instead
+of the app origin, add that origin to `connect-src` (asset fetches) and
+`script-src` (`wasm_exec.js` and the ORT `.mjs` module loaded by the worker),
+keeping `'wasm-unsafe-eval'`:
+
+```
+script-src 'self' https://cdn.example.com 'wasm-unsafe-eval';
+connect-src 'self' https://cdn.example.com;
+worker-src 'self';
+```
+
+Asset fetches use `redirect: 'error'`, so the CDN must not redirect them.

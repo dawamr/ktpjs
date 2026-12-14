@@ -4,9 +4,10 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
 
 ```
  App ──► ktp-go (TS SDK) ──► Worker ──► Go WASM core
-                                                     │              │ calls interfaces
-                                                     │              ▼
-                                                     └──► adapter ──► ONNX Runtime Web (Phase 4)
+                                │                        │              │ calls interfaces
+                                │                        │              ▼
+                                │                        └──► adapter ──► ONNX Runtime Web (Phase 4)
+                                └── assets: ktp-go-models ──► npx ktp-go assets ──► public/ktp-go/
 ```
 
 ## Layers
@@ -64,11 +65,26 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
   `recognize`, `dispose`; input normalization (File/Blob/ImageBitmap/
   HTMLCanvasElement), optional SHA-256 integrity check, ES-module-Web-Worker
   management, typed errors. Worker mode only (`worker: false` rejects).
-  With `models` present the worker selects the ORT runner
-  (`createOrtRunner`, single-threaded WASM EP) and extracts the rec charset
-  from the verified ONNX metadata; without `models` it falls back to the
-  explicit legacy fake shim for old tests. Does not expose Go or ORT
-  objects.
+  Two call shapes: explicit options (0.1.x, byte-for-byte unchanged:
+  `modelPath`/`models`/`wasmPath`/`wasmIntegrity`/`integrity`) and
+  zero-config, which resolves defaults from the installed `ktp-go-models`
+  manifest (`base: '/ktp-go/'`, strict integrity with the pinned WASM
+  SHA-256, det/rec models from the manifest; `base` override only in this
+  shape, `base` + `models`/`modelPath` is rejected). With `models` present
+  the worker selects the ORT runner (`createOrtRunner`, single-threaded WASM
+  EP) and extracts the rec charset from the verified ONNX metadata; without
+  `models` it falls back to the explicit legacy fake shim for old tests.
+  Does not expose Go or ORT objects.
+- **Model package** (`packages/models`, `ktp-go-models`): an
+  `optionalDependency` of `ktp-go`. Owns the generated manifest
+  (`MODELS_MANIFEST`, `DEFAULT_BASE = '/ktp-go/'`), the PP-OCRv6 det/rec
+  weights, and the ORT Web assets; weights are fetched and SHA-256-verified
+  at `prepack` and never enter Git. The CLI `ktp-go assets [dir]` (default
+  `public/ktp-go`) copies the WASM pair from `ktp-go` and the models, ORT
+  assets, and manifest from `ktp-go-models` into the web-servable directory,
+  idempotently (SHA-256 compare, skip on match). The zero-config path fails
+  with an actionable error when the package is absent and no explicit models
+  were given. Publish is license-locked (`docs/OPEN-DECISIONS.md`, decision 3).
 - **Inference runtime** (ONNX Runtime Web 1.26.0): initialized inside the
   worker, wrapped as a small TS `InferenceRunner`; replaceable without
   touching Go domain code. Spike baseline: WASM EP, `numThreads = 1`, no
@@ -77,6 +93,20 @@ Layers and boundaries of the KTP OCR engine, per design spec §4–§5.
 - **Inference runtime** (ONNX Runtime Web): initialized inside the worker,
   wrapped as a small TS `InferenceRunner`; replaceable without touching Go
   domain code.
+
+## Two-package asset flow
+
+`ktp-go` (code, WASM core, worker, CLI) and `ktp-go-models` (weights, ORT
+assets, manifest) ship separately; `ktp-go-models` is an `optionalDependency`
+of `ktp-go`, so `npm i ktp-go --omit=optional` is the supported no-model path.
+The CLI copies both packages' runtime assets into the app's public directory
+(default `public/ktp-go`); all runtime fetches then stay same-origin under
+`base` (default `/ktp-go/`) with `redirect: 'error'` and SHA-256 verification.
+Asset-loading failures (404, non-OK, HTML body) name the URL and suggest
+`npx ktp-go assets` and checking `base`. The model package is never published
+until the weights license is signed off (see `docs/OPEN-DECISIONS.md`,
+decision 3, and the `MODELS_PUBLISH_APPROVED` lock in
+`.github/workflows/release.yml`).
 
 ## Pipeline ownership: approach B with fallback A
 

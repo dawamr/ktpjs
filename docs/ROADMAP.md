@@ -51,3 +51,14 @@ are still open — see `docs/OPEN-DECISIONS.md`.
 ## Phase 5 – SDK
 
 Public API, worker, model config, examples, browser integration tests.
+
+## Easy integration (2026-12-14, in progress)
+
+Two-package SDK: `ktp-go` gains zero-config `createKtpOCR()` (defaults from
+the installed `ktp-go-models` manifest: `base: '/ktp-go/'`, strict SHA-256
+integrity) plus the idempotent CLI `npx ktp-go assets [dir]`;
+`packages/models` (`ktp-go-models`) becomes its `optionalDependency` (no-model
+path: `npm i ktp-go --omit=optional` + explicit `models`/`modelPath`). The
+0.1.x explicit-options API stays byte-for-byte unchanged. See
+`docs/superpowers/specs/2026-12-14-easy-integration-design.md` and
+`docs/superpowers/plans/2026-12-14-easy-integration.md`.
