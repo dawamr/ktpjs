@@ -26,6 +26,23 @@ Dev server: http://127.0.0.1:5180 (fixed, `strictPort`). Production build +
 preview: `make build-example-react` then `pnpm --filter @internal/example-react
 preview` on http://127.0.0.1:5181.
 
+### From a phone on the LAN (`dev:lan`)
+
+`crypto.subtle` (used for the strict SHA-256 verification) only exists in
+secure contexts: HTTPS, or `http://localhost`. Opening the plain-HTTP dev
+server from another device (`http://192.168.x.x:5180`) makes
+`crypto.subtle` unavailable, and initialization fails with a
+`KtpInitError` explaining the problem. Use the HTTPS dev server instead:
+
+```sh
+pnpm --filter @internal/example-react dev:lan
+```
+
+This serves `https://<lan-ip>:5180/` with a self-signed certificate
+(`@vitejs/plugin-basic-ssl`). Open the URL on the phone and accept the
+one-time certificate warning. Hash verification stays on; nothing is
+weakened.
+
 `predev` runs `scripts/copy-assets.mjs`, which delegates to the
 `ktp-go assets` CLI to copy the self-hosted assets into
 `public/ktp-go/` (gitignored, never committed): `ktp-core.wasm` +

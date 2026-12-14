@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -43,15 +44,20 @@ function rawOrtAssets(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), rawOrtAssets()],
+export default defineConfig(({ mode }) => ({
+  // `--mode lan` (npm run dev:lan) serves HTTPS on all interfaces so phones
+  // on the LAN get a secure context (crypto.subtle exists only in secure
+  // contexts; the SDK's strict SHA-256 verification needs it). The
+  // self-signed certificate triggers a one-time browser warning: open
+  // https://<lan-ip>:5180/ and accept it. Hash verification stays on.
+  plugins: [react(), rawOrtAssets(), ...(mode === 'lan' ? [basicSsl()] : [])],
   server: {
-    host: '127.0.0.1',
+    host: mode === 'lan' || process.env.LAN ? true : '127.0.0.1',
     port: 5180,
     strictPort: true,
   },
   preview: {
-    host: '127.0.0.1',
+    host: mode === 'lan' || process.env.LAN ? true : '127.0.0.1',
     port: 5181,
     strictPort: true,
   },
@@ -63,4 +69,4 @@ export default defineConfig({
     // built packages/js/dist (absent on a clean checkout).
     alias: { 'ktp-go': path.resolve(APP, '../../packages/js/src/index.ts') },
   },
-});
+}));

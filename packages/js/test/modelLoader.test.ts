@@ -67,6 +67,25 @@ describe('loadModel', () => {
     ).rejects.toBeInstanceOf(KtpInitError);
   });
 
+  it('fails closed with a secure-context KtpInitError when crypto.subtle is absent', async () => {
+    okFetch();
+    vi.stubGlobal('crypto', {} as typeof crypto);
+    const err = await loadModel(
+      '/models/',
+      'detection',
+      { file: 'det.onnx', sha256: 'a'.repeat(64) },
+      'strict',
+    ).then(
+      () => {
+        throw new Error('expected rejection');
+      },
+      (cause: Error) => cause,
+    );
+    expect(err).toBeInstanceOf(KtpInitError);
+    expect(err.message).toContain('secure context');
+    expect(err.message).toContain('HTTPS');
+  });
+
   it('fails closed with KtpIntegrityError on a hash mismatch', async () => {
     okFetch();
     await expect(

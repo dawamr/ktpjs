@@ -67,6 +67,20 @@ describe('loadWasm', () => {
     await expect(loadWasm('/wasm/', 'strict')).rejects.toBeInstanceOf(KtpInitError);
   });
 
+  it('throws a KtpInitError naming the secure context when crypto.subtle is absent', async () => {
+    mockFetch(() => new Response(WASM_BYTES, { status: 200 }));
+    vi.stubGlobal('crypto', {} as typeof crypto);
+    const err = await loadWasm('/wasm/', 'strict', 'a'.repeat(64)).then(
+      () => {
+        throw new Error('expected rejection');
+      },
+      (cause: Error) => cause,
+    );
+    expect(err).toBeInstanceOf(KtpInitError);
+    expect(err.message).toContain('secure context');
+    expect(err.message).toContain('HTTPS');
+  });
+
   describe('asset errors', () => {
     const HINT = 'npx ktp-go assets';
 
