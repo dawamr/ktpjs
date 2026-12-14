@@ -322,4 +322,79 @@ describe('createKtpOCR', () => {
     await expect(ocr.recognize(bad)).rejects.toMatchObject({ name: 'KtpUnsupportedInputError' });
     expect(worker.posted.every((p) => p.msg.type !== 'recognize')).toBe(true);
   });
+
+  describe('zero-config (no options)', () => {
+    it('resolves defaults from the ktp-go-models manifest', async () => {
+      await createKtpOCR();
+      const config = initConfig(lastWorker());
+      expect(config.modelPath).toBe('/ktp-go/');
+      expect(config.wasmPath).toBe('/ktp-go/');
+      expect(config.models).toEqual({
+        det: {
+          file: 'PP-OCRv6_det_small.onnx',
+          sha256: '090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f',
+        },
+        rec: {
+          file: 'PP-OCRv6_rec_small.onnx',
+          sha256: '6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884',
+        },
+      });
+      expect(config.sha256).toBe(
+        '503c7448659cc265a917b650c4bf53c2e817013e18df701f2ce0ba57e94bfe3b',
+      );
+      expect(config.integrity).toBe('strict');
+    });
+
+    it('base override changes the fetched asset base', async () => {
+      await createKtpOCR({ base: '/assets/ktp/' });
+      const config = initConfig(lastWorker());
+      expect(config.modelPath).toBe('/assets/ktp/');
+      expect(config.wasmPath).toBe('/assets/ktp/');
+    });
+
+    it('integrity: off disables the strict default', async () => {
+      await createKtpOCR({ integrity: 'off' });
+      expect(initConfig(lastWorker()).integrity).toBe('off');
+    });
+
+    it('keeps options like signal working alongside zero-config', async () => {
+      const controller = new AbortController();
+      controller.abort();
+      await expect(createKtpOCR({ signal: controller.signal })).rejects.toMatchObject({
+        name: 'AbortError',
+      });
+      expect(FakeWorker.instances).toHaveLength(0);
+    });
+
+    it('rejects base together with explicit models (contradictory)', async () => {
+      await expect(
+        createKtpOCR({
+          base: '/other/',
+          models: {
+            det: { file: 'det.onnx', sha256: 'a'.repeat(64) },
+            rec: { file: 'rec.onnx', sha256: 'b'.repeat(64) },
+          },
+        }),
+      ).rejects.toMatchObject({ name: 'KtpInitError' });
+      expect(FakeWorker.instances).toHaveLength(0);
+    });
+
+    it('base with modelPath is also rejected', async () => {
+      await expect(createKtpOCR({ base: '/other/', modelPath: '/models/' })).rejects.toMatchObject({
+        name: 'KtpInitError',
+      });
+      expect(FakeWorker.instances).toHaveLength(0);
+    });
+
+    it('rejects with the actionable error when ktp-go-models is absent', async () => {
+      vi.doMock('ktp-go-models', () => {
+        throw new Error("Cannot find module 'ktp-go-models'");
+      });
+      await expect(createKtpOCR()).rejects.toMatchObject({
+        name: 'KtpModelLoadError',
+        message: expect.stringContaining('ktp-go: no models available'),
+      });
+      expect(FakeWorker.instances).toHaveLength(0);
+    });
+  });
 });

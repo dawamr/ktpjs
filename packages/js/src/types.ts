@@ -78,7 +78,7 @@ export interface KtpOcrOptions {
    */
   worker?: boolean;
   /** Self-hosted base path of the model assets. */
-  modelPath: string;
+  modelPath?: string;
   /**
    * `strict` refuses the WASM on SHA-256 mismatch (fail closed). Default:
    * `strict` when `wasmIntegrity.sha256` is provided, `off` otherwise.
@@ -97,6 +97,12 @@ export interface KtpOcrOptions {
    * runner is used (synthetic echo, no models, no accuracy).
    */
   models?: KtpModels;
+  /**
+   * Zero-config asset base. Only honored when neither `models` nor
+   * `modelPath` is given; combined with either it is contradictory and
+   * rejected with KtpInitError. Default: `/ktp-go/` (from ktp-go-models).
+   */
+  base?: string;
 }
 
 /** A single model file: same-domain file name plus its expected SHA-256. */
@@ -115,6 +121,20 @@ export interface KtpModels {
   ortWasmPath?: string;
   /** Echoed into `result.meta.modelVersion`. Default: `pp-ocrv6-small-spike`. */
   modelVersion?: string;
+}
+
+export interface ModelsManifest {
+  schemaVersion: number;
+  base: string;
+  wasm: { file: string; sha256: string };
+  ort: { dir: string; files: string[] };
+  models: Array<{
+    id: string;
+    kind: 'detection' | 'recognition';
+    file: string;
+    sha256: string;
+    sizeBytes: number;
+  }>;
 }
 
 /** Image inputs accepted by recognize(). */

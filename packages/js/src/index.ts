@@ -13,6 +13,8 @@ export type {
   FieldStatus,
   KtpFieldName,
   KtpImageInput,
+  KtpModelSpec,
+  KtpModels,
   KtpOcr,
   KtpOcrOptions,
   KtpResult,

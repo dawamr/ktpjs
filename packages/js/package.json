@@ -41,6 +41,9 @@
   "engines": {
     "node": ">=20"
   },
+  "optionalDependencies": {
+    "ktp-go-models": "workspace:*"
+  },
   "publishConfig": {
     "access": "public"
   },

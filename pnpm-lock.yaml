@@ -63,6 +63,10 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2))
+    optionalDependencies:
+      ktp-go-models:
+        specifier: workspace:*
+        version: link:../models
 
   packages/models:
     devDependencies:
