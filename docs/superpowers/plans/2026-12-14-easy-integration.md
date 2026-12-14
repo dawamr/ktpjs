@@ -1,39 +1,39 @@
 # Easy Integration: Two-Package SDK with Bundled-Model Default Plan
 > **For agentic workers:** Execute tasks in order unless marked parallel. Use TDD. Each task is independently reviewable; do not commit (the coordinator commits). Do not publish, push, or touch product code outside each task's Files list.
-**Goal:** Implement the approved easy-integration design (two packages, revision of 2026-12-14): `packages/js` stays as npm `ktp-go` with its 0.1.x explicit API intact (no rename, no breaking change), gains zero-config `createKtpOCR()` with `base: '/ktp-go/'`, hashes pinned from the model manifest, strict integrity by default, clear errors when assets are missing, and the idempotent CLI `npx ktp-go assets [dir]`. Add `packages/models` as `@coffee-dev/models` (det/rec weights, manifest hashes, ORT Web assets; fetched at `prepack` with verification, gitignored, never published until weight license sign-off) wired as an `optionalDependency` of `ktp-go` so `npm i ktp-go --omit=optional` is the supported no-model path. Migrate `examples/react` to the new call, document the Laravel Inertia path, add the two-package release matrix with an explicit license lock, and keep `make check` green.
-**Architecture:** Two npm packages from one pnpm workspace. `ktp-go` (`packages/js`) keeps its current source, build, and explicit `createKtpOCR(options)` API; the no-argument call resolves the default asset layout (`base: '/ktp-go/'`) from the installed `@coffee-dev/models` manifest and fails with an actionable error when the package is absent and `models` was not given. `@coffee-dev/models` (`packages/models`) owns the model manifest (built from the tracked `models/manifest.json`), the ORT Web assets, and a `prepack` script that runs `scripts/fetch-models.mjs` with SHA-256 verification; fetched binaries never enter Git. All runtime asset fetches stay same-origin under `base` with `redirect: 'error'` and SHA-256 verification.
-**Tech Stack:** TypeScript 7.0.2, Vitest 5.1.2, Biome (repo lint/format), Node built-ins only in scripts and the CLI, `onnxruntime-web` 1.26.0 (unchanged pin; now shipped as assets of `@coffee-dev/models`), pnpm workspace, GitHub Actions with npm Trusted Publishing. No new dependency.
+**Goal:** Implement the approved easy-integration design (two packages, revision of 2026-12-14): `packages/js` stays as npm `ktp-go` with its 0.1.x explicit API intact (no rename, no breaking change), gains zero-config `createKtpOCR()` with `base: '/ktp-go/'`, hashes pinned from the model manifest, strict integrity by default, clear errors when assets are missing, and the idempotent CLI `npx ktp-go assets [dir]`. Add `packages/models` as `ktp-go-models` (det/rec weights, manifest hashes, ORT Web assets; fetched at `prepack` with verification, gitignored, never published until weight license sign-off) wired as an `optionalDependency` of `ktp-go` so `npm i ktp-go --omit=optional` is the supported no-model path. Migrate `examples/react` to the new call, document the Laravel Inertia path, add the two-package release matrix with an explicit license lock, and keep `make check` green.
+**Architecture:** Two npm packages from one pnpm workspace. `ktp-go` (`packages/js`) keeps its current source, build, and explicit `createKtpOCR(options)` API; the no-argument call resolves the default asset layout (`base: '/ktp-go/'`) from the installed `ktp-go-models` manifest and fails with an actionable error when the package is absent and `models` was not given. `ktp-go-models` (`packages/models`) owns the model manifest (built from the tracked `models/manifest.json`), the ORT Web assets, and a `prepack` script that runs `scripts/fetch-models.mjs` with SHA-256 verification; fetched binaries never enter Git. All runtime asset fetches stay same-origin under `base` with `redirect: 'error'` and SHA-256 verification.
+**Tech Stack:** TypeScript 7.0.2, Vitest 5.1.2, Biome (repo lint/format), Node built-ins only in scripts and the CLI, `onnxruntime-web` 1.26.0 (unchanged pin; now shipped as assets of `ktp-go-models`), pnpm workspace, GitHub Actions with npm Trusted Publishing. No new dependency.
 **Spec:** `docs/superpowers/specs/2026-12-14-easy-integration-design.md` (revised two-package version: Paket, API, CLI, Kesalahan yang jelas, Dokumentasi, Migrasi dan rilis).
 ## Global Constraints
 - `packages/js` is NOT renamed and `ktp-go` is NOT broken: the 0.1.x explicit API (`modelPath`, `models`, `wasmPath`, `integrity`, `wasmIntegrity`, `signal`) keeps working. The new no-options call is additive.
-- Two packages only: `ktp-go` (existing `packages/js`) and `@coffee-dev/models` (new `packages/models`). No `ktp-go-core`, no thin wrapper package.
-- `@coffee-dev/models` is an `optionalDependency` of `ktp-go` (workspace pin `workspace:*` in the repo; on npm, a version range that matches the synchronized release).
+- Two packages only: `ktp-go` (existing `packages/js`) and `ktp-go-models` (new `packages/models`). No `ktp-go-core`, no thin wrapper package.
+- `ktp-go-models` is an `optionalDependency` of `ktp-go` (workspace pin `workspace:*` in the repo; on npm, a version range that matches the synchronized release).
 - Model weights never enter Git. Only `models/manifest.json` is tracked. `packages/models` fetches weights at `prepack` via `scripts/fetch-models.mjs`; the fetched directory is gitignored.
-- `@coffee-dev/models` must NOT be published until the per-file weights license is owner-signed-off (`docs/OPEN-DECISIONS.md` decision 3). The release workflow must encode this lock explicitly. `ktp-go` may publish without the model package installed.
-- Scope `@coffee-dev` on npm must be owned by the owner (npm org `coffee-dev`) before the model package can publish. Record as a prerequisite, not something this plan can do.
+- `ktp-go-models` must NOT be published until the per-file weights license is owner-signed-off (`docs/OPEN-DECISIONS.md` decision 3). The release workflow must encode this lock explicitly. `ktp-go` may publish without the model package installed.
+- `ktp-go-models` is an unscoped npm name (free as of 2026-12-14); no org scope is needed. Its first publish creates the name; Trusted Publisher is configured afterwards. Record as a prerequisite, not something this plan can do.
 - Runtime privacy rules unchanged: `redirect: 'error'`, SHA-256 strict by default, no third-party host contact, no telemetry, no auto-persist.
 - Result stays `unverified`; no accuracy claim. Synthetic fixtures only; `dummy-sample-ktp/` is never read, copied, or printed.
 - No commit in this plan; the coordinator commits path-scoped.
 ## Review Focus
 1. **0.1.x compatibility:** every existing explicit-options call keeps identical behavior; existing tests pass unchanged. Tests in Task 2 and Task 3.
-2. **Missing-package error path:** `@coffee-dev/models` absent + no `models` option produces a clear, actionable error (never a raw module-not-found or undefined deref), both at import time and at `createKtpOCR()` call time. Tests in Task 3.
+2. **Missing-package error path:** `ktp-go-models` absent + no `models` option produces a clear, actionable error (never a raw module-not-found or undefined deref), both at import time and at `createKtpOCR()` call time. Tests in Task 3.
 3. **CLI idempotence and failure modes:** second run is a no-op; missing model package exits non-zero with a clear message; partial/corrupt target files are re-copied, not trusted. Tests in Task 4.
 4. **Asset-serving failure diagnostics:** HTML or 404 responses produce errors naming the URL and suggesting `npx ktp-go assets` and checking `base`. Tests in Task 3.
-5. **Release lock correctness:** the workflow proves `@coffee-dev/models` cannot publish while the license is unapproved, without accidentally also locking `ktp-go`. Review in Task 7.
+5. **Release lock correctness:** the workflow proves `ktp-go-models` cannot publish while the license is unapproved, without accidentally also locking `ktp-go`. Review in Task 7.
 6. **Workspace consistency after adding the package:** pins, filters, examples, and docs stay green (`make check`). Tasks 5, 6, 8.
 ---
-### Task 1: `@coffee-dev/models` package skeleton and manifest export [sequential]
+### Task 1: `ktp-go-models` package skeleton and manifest export [sequential]
 **Files:**
 - Create: `packages/models/package.json`, `packages/models/README.md`, `packages/models/LICENSE` (copy of repo Apache-2.0; weights license stated as unverified, not asserted)
 - Create: `packages/models/src/index.ts`, `packages/models/src/manifest.ts`, `packages/models/test/manifest.test.ts`
 - Create: `packages/models/scripts/build-manifest.mjs`, `packages/models/scripts/prepare-assets.mjs` (prepack: fetch + verify + stage assets)
 - Create: `packages/models/.gitignore` (ignores `assets/`)
 - Modify: `pnpm-workspace.yaml` (already covers `packages/*`; verify only), `pnpm-lock.yaml` (regenerate)
-- Modify: `docs/DEPENDENCIES.md` (record `@coffee-dev/models` as an internal workspace package and the ORT asset shipping change)
+- Modify: `docs/DEPENDENCIES.md` (record `ktp-go-models` as an internal workspace package and the ORT asset shipping change)
 **Builder note (flagged by coordinator):** the generated `manifest.ts` embeds the `ktp-core.wasm` SHA-256, but the WASM is built from Go and shipped inside `ktp-go`. A committed hash can drift from a rebuilt WASM. Decide in Step 3 between (a) generating `manifest.ts` at `prepack` only (not committed) or (b) keeping the WASM hash in `ktp-go`'s own build output and having `defaultAssets.ts` read it from there. Prefer (b) if it keeps the two packages decoupled; record the choice and its test.
 
 **Interfaces — Produces:**
-- `packages/models/package.json`: `"name": "@coffee-dev/models"`, `"version"` equal to `packages/js` version (synchronized releases), `"type": "module"`, `"exports"` pointing at `dist/index.js` + `dist/index.d.ts`, `"files": ["dist", "assets", "README.md", "LICENSE"]`, `"scripts": { "prepack": "node scripts/prepare-assets.mjs && node scripts/build-manifest.mjs && npm run build" }`, `publishConfig.access: public`, engines `node >=20`.
+- `packages/models/package.json`: `"name": "ktp-go-models"`, `"version"` equal to `packages/js` version (synchronized releases), `"type": "module"`, `"exports"` pointing at `dist/index.js` + `dist/index.d.ts`, `"files": ["dist", "assets", "README.md", "LICENSE"]`, `"scripts": { "prepack": "node scripts/prepare-assets.mjs && node scripts/build-manifest.mjs && npm run build" }`, `publishConfig.access: public`, engines `node >=20`.
 - `packages/models/src/manifest.ts` exports:
   - `interface ModelAsset { id: string; kind: 'detection' | 'recognition'; file: string; sha256: string; sizeBytes: number }`
   - `interface ModelsManifest { schemaVersion: 1; base: string; wasm: { file: string; sha256: string }; ort: { dir: string; files: string[] }; models: ModelAsset[] }`
@@ -44,22 +44,22 @@
 - `scripts/prepare-assets.mjs` calls `scripts/fetch-models.mjs` with `--dest packages/models/assets` (weights) and copies ORT Web assets (the exact file names the current single-thread worker actually loads: read them from `onnxruntime-web/dist` and from the existing ORT E2E, do not assume; record them in `ort.files`) from the `onnxruntime-web` package into `packages/models/assets/ort/`; fails non-zero with a clear message when the fetch or hash verification fails.
 - `.gitignore` covers `packages/models/assets/` entirely.
 - [ ] **Step 1: Write failing tests** in `packages/models/test/manifest.test.ts`: `MODELS_MANIFEST.schemaVersion` is `1`; `base` is `/ktp-go/`; both manifest entries (`pp-ocrv6-det-small`, `pp-ocrv6-rec-small`) are present with 64-hex `sha256` and positive `sizeBytes` matching `models/manifest.json`; `resolveAssetPath` returns `/ktp-go/detection/PP-OCRv6_det_small.onnx` and the rec equivalent; `wasm.sha256` is a 64-hex string; `ort.files` equals the exact asset names recorded from the existing ORT E2E.
-- [ ] **Step 2:** `pnpm --filter @coffee-dev/models test` → FAIL (missing module).
+- [ ] **Step 2:** `pnpm --filter ktp-go-models test` → FAIL (missing module).
 - [ ] **Step 3:** Implement `scripts/build-manifest.mjs` first (generating `manifest.ts` from tracked data + the WASM SHA-256). For the WASM hash, compute it from `dist/wasm/ktp-core.wasm` when present and fail with a clear "run `make build-wasm`" message when absent; record the computed value into the generated manifest. Then implement `src/manifest.ts` as the generated artifact and `src/index.ts`. Add `scripts/prepare-assets.mjs` (fetch + ORT copy, Node built-ins only, reuse the redirect/https rules by invoking `scripts/fetch-models.mjs` as a child process, not by copying its logic).
-- [ ] **Step 4:** `pnpm --filter @coffee-dev/models test` → PASS; run `node scripts/build-manifest.mjs` twice and `git diff --exit-code packages/models/src/manifest.ts` confirms determinism; `git status --porcelain packages/models/assets` is empty (ignored).
+- [ ] **Step 4:** `pnpm --filter ktp-go-models test` → PASS; run `node scripts/build-manifest.mjs` twice and `git diff --exit-code packages/models/src/manifest.ts` confirms determinism; `git status --porcelain packages/models/assets` is empty (ignored).
 - [ ] **Step 5:** `pnpm install --frozen-lockfile` after regeneration passes; `make check` → PASS (pins sees the new package with exact pins only).
 ---
 ### Task 2: `createKtpOCR()` without options in `ktp-go` [sequential; after Task 1]
 **Files:**
 - Modify: `packages/js/src/types.ts` (make `KtpOcrOptions` fields optional-safe for a no-options call; add `base?: string`)
-- Modify: `packages/js/src/createKtpOCR.ts` (resolve defaults from `@coffee-dev/models` when no `models`/`modelPath` given)
+- Modify: `packages/js/src/createKtpOCR.ts` (resolve defaults from `ktp-go-models` when no `models`/`modelPath` given)
 - Create: `packages/js/src/defaultAssets.ts`, `packages/js/test/defaultAssets.test.ts`
-- Modify: `packages/js/package.json` (add `"optionalDependencies": { "@coffee-dev/models": "workspace:*" }`, add `"bin": { "ktp-go": "./cli.mjs" }`)
+- Modify: `packages/js/package.json` (add `"optionalDependencies": { "ktp-go-models": "workspace:*" }`, add `"bin": { "ktp-go": "./cli.mjs" }`)
 - Modify: `packages/js/test/createKtpOCR.test.ts` (add zero-config cases; keep all existing tests untouched)
 **Interfaces — Produces:**
 - `createKtpOCR()` with zero arguments: uses `base: '/ktp-go/'`, `integrity: 'strict'`, the WASM and model file names + SHA-256 from `MODELS_MANIFEST`, and `models: { det, rec }` derived from the manifest. Equivalent to the explicit call a consumer would have written.
 - `packages/js/src/defaultAssets.ts`:
-  - `import { MODELS_MANIFEST, DEFAULT_BASE } from '@coffee-dev/models'` guarded so the import failure is caught and converted (dynamic import with try/catch; the package is optional, so it may be absent).
+  - `import { MODELS_MANIFEST, DEFAULT_BASE } from 'ktp-go-models'` guarded so the import failure is caught and converted (dynamic import with try/catch; the package is optional, so it may be absent).
   - `export function defaultAssetsError(): KtpModelLoadError` returning the actionable error: "ktp-go: no models available. Install the model package (`npm i ktp-go`) or pass `models`/`modelPath` explicitly."
   - `export async function loadDefaultManifest(): Promise<ModelsManifest>` (throws `defaultAssetsError()` when the optional dependency is missing).
 - `createKtpOCR(options?: KtpOcrOptions)` behavior:
@@ -81,7 +81,7 @@
   - the exact URL requested,
   - the HTTP status (when present),
   - the hint: `run \`npx ktp-go assets\` to copy assets into your public directory and check the \`base\` option (default \`/ktp-go/\`)`.
-- The zero-config path's missing-optional-dependency error (Task 2) names `@coffee-dev/models` explicitly and both fixes (`npm i ktp-go`, or explicit `models`).
+- The zero-config path's missing-optional-dependency error (Task 2) names `ktp-go-models` explicitly and both fixes (`npm i ktp-go`, or explicit `models`).
 - No change to success-path behavior or to existing integrity semantics.
 - [ ] **Step 1: Write failing tests**: mock fetch returning (a) 404, (b) 200 with `text/html` content-type, (c) 200 with an HTML body and no content-type; assert the error message contains the URL, the status or `HTML`, and the `npx ktp-go assets` hint. Assert existing hash-mismatch and non-OK-status tests still produce their current error classes (message text may grow; class must not change).
 - [ ] **Step 2:** `pnpm --filter ktp-go test` → FAIL for the new cases.
@@ -94,11 +94,11 @@
 - Modify: `packages/js/package.json` (`"bin": { "ktp-go": "./cli.mjs" }`; ensure `files` includes it; `dist` bundle must not shadow it)
 **Interfaces — Produces:**
 - `npx ktp-go assets [dir]` (default `public/ktp-go`):
-  - resolves the installed `@coffee-dev/models` package (via `createRequire(import.meta.url).resolve('@coffee-dev/models/package.json')` from the CLI's own location, so it works when run from an app's `node_modules`);
-  - copies, into `<dir>/`: `ktp-core.wasm` + `wasm_exec.js` (from the `ktp-go` package), `detection/<det file>`, `recognition/<rec file>`, `ort/<ort assets>` (from `@coffee-dev/models`), and `manifest.json` (the models manifest);
+  - resolves the installed `ktp-go-models` package (via `createRequire(import.meta.url).resolve('ktp-go-models/package.json')` from the CLI's own location, so it works when run from an app's `node_modules`);
+  - copies, into `<dir>/`: `ktp-core.wasm` + `wasm_exec.js` (from the `ktp-go` package), `detection/<det file>`, `recognition/<rec file>`, `ort/<ort assets>` (from `ktp-go-models`), and `manifest.json` (the models manifest);
   - idempotent: for each target file, if it exists and its SHA-256 matches the source's, skip with a `skip` log line; otherwise copy (atomic: temp file + rename);
   - exits 0 with a summary (`copied N, skipped M`) when the model package is installed;
-  - exits 1 with a clear message (`@coffee-dev/models is not installed; run \`npm i ktp-go\` (with models) or pass \`--omit=optional\` intentionally`) when the model package is absent;
+  - exits 1 with a clear message (`ktp-go-models is not installed; run \`npm i ktp-go\` (with models) or pass \`--omit=optional\` intentionally`) when the model package is absent;
   - Node built-ins only; no network at CLI time (assets come from installed packages, not downloads).
 - [ ] **Step 1: Write failing tests** in `packages/js/test/cli.test.mjs` using a temp dir: first run copies all expected files with correct hashes; second run skips everything (no writes — assert mtimes unchanged or a spy); a pre-existing corrupted file is re-copied; missing model package (simulate by pointing resolution at an empty dir or mocking) exits 1 with the message; default target is `public/ktp-go` relative to cwd.
 - [ ] **Step 2:** `pnpm --filter ktp-go exec vitest run test/cli.test.mjs` → FAIL.
@@ -135,15 +135,15 @@
 ### Task 7: Release workflow: two-package matrix with license lock [sequential; after Tasks 1-4]
 **Files:**
 - Modify: `.github/workflows/release.yml`
-- Modify: `docs/OPEN-DECISIONS.md` (decision 3: note the release lock mechanism; decision 5: update for `@coffee-dev` scope ownership prerequisite)
+- Modify: `docs/OPEN-DECISIONS.md` (decision 3: note the release lock mechanism; decision 5: note that `ktp-go-models` is unscoped)
 - Modify: `docs/DEVELOPMENT.md` (release section)
 **Interfaces — Produces:**
 - Tag `vX.Y.Z` must match BOTH package versions (`packages/js` and `packages/models`) — synchronized releases.
 - Job `publish-core` (working-directory `packages/js`): existing steps (verify, tarball check for `.onnx`/`dummy-sample`, `npm publish --provenance --access public`) plus a `npm publish --dry-run` size gate (fail if the tarball exceeds a documented bound; record the observed size in the task notes rather than inventing a budget).
-- Job `publish-models` (working-directory `packages/models`): runs the same verification, then a `npm publish --dry-run` size gate (documents the ~45-60 MB expectation; the dry-run also proves the registry accepts the size before any real publish is attempted), then an explicit license gate: `if [ "$MODELS_PUBLISH_APPROVED" != "true" ]; then echo "skipping @coffee-dev/models publish: weight license not approved (OPEN-DECISIONS #3)"; exit 0; fi` — a workflow-level guard that fails closed (the default is NOT approved) and is flipped only by an explicit repository variable/secret change after owner sign-off. While locked, the job logs the skip and exits 0 so `ktp-go` publishing is unaffected.
-- Prerequisites recorded in the docs (not executable by this plan): the npm org `coffee-dev` is owned by the owner; `@coffee-dev/models` needs its own npm Trusted Publisher entry (GitHub `dawamr/ktpjs`, workflow `release.yml`) before it can publish.
+- Job `publish-models` (working-directory `packages/models`): runs the same verification, then a `npm publish --dry-run` size gate (documents the ~45-60 MB expectation; the dry-run also proves the registry accepts the size before any real publish is attempted), then an explicit license gate: `if [ "$MODELS_PUBLISH_APPROVED" != "true" ]; then echo "skipping ktp-go-models publish: weight license not approved (OPEN-DECISIONS #3)"; exit 0; fi` — a workflow-level guard that fails closed (the default is NOT approved) and is flipped only by an explicit repository variable/secret change after owner sign-off. While locked, the job logs the skip and exits 0 so `ktp-go` publishing is unaffected.
+- Prerequisites recorded in the docs (not executable by this plan): `ktp-go-models` is unscoped and needs its own npm Trusted Publisher entry (GitHub `dawamr/ktpjs`, workflow `release.yml`) before it can publish.
 - [ ] **Step 1:** Write the workflow change; validate YAML locally (`node -e` YAML parse or `actionlint` if available).
-- [ ] **Step 2:** `npm publish --dry-run` in both packages; record sizes; confirm `@coffee-dev/models` tarball contains `assets/` + `dist/` and no git-only files.
+- [ ] **Step 2:** `npm publish --dry-run` in both packages; record sizes; confirm `ktp-go-models` tarball contains `assets/` + `dist/` and no git-only files.
 - [ ] **Step 3:** Dry-run the lock logic locally by exporting `MODELS_PUBLISH_APPROVED` unset and `=false` (skip path) and `=true` (publish path would run; do NOT actually publish).
 - [ ] **Step 4:** Update `docs/OPEN-DECISIONS.md` (#3 lock mechanism, #5 scope ownership) and `docs/DEVELOPMENT.md`; `make check` → PASS.
 ---

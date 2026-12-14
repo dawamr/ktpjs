@@ -60,7 +60,7 @@ Cara aset sampai ke pengguna:
 - Ditolak: unduh saat `postinstall`, inline base64, cache IndexedDB bawaan.
 
 Pembagian paket:
-- **Dua paket (dipilih, revisi):** `ktp-go` dan `@coffee-dev/models`, ala `ktp-kit`.
+- **Dua paket (dipilih, revisi):** `ktp-go` dan `ktp-go-models`, ala `ktp-kit`.
 - Tiga paket dan satu paket berisi semuanya: ditolak (tiga paket sempat dipilih, lalu digantikan).
 
 ## Desain
@@ -72,9 +72,9 @@ Dua paket, seperti `ktp-kit` (direvisi 2026-12-14, menggantikan rancangan tiga p
 | Paket | Isi | Ukuran kira-kira |
 | --- | --- | --- |
 | `ktp-go` | Kode SDK, worker, `ktp-core.wasm`, `wasm_exec.js`, CLI `ktp-go`. `createKtpOCR` menerima opsi eksplisit (`modelPath`, `models`) seperti 0.1.x dan juga bisa dipanggil tanpa opsi. | beberapa MB |
-| `@coffee-dev/models` | Bobot det dan rec, manifest hash, aset ONNX Runtime Web. Mengekspor manifest dan lokasi berkas. | 45-60 MB |
+| `ktp-go-models` | Bobot det dan rec, manifest hash, aset ONNX Runtime Web. Mengekspor manifest dan lokasi berkas. | 45-60 MB |
 
-`@coffee-dev/models` adalah `optionalDependencies` dari `ktp-go`: terpasang secara
+`ktp-go-models` adalah `optionalDependencies` dari `ktp-go`: terpasang secara
 bawaan, dan dilewati dengan `npm i ktp-go --omit=optional` (tanpa model,
 pemakai menyajikan model sendiri lewat opsi eksplisit).
 
@@ -89,10 +89,10 @@ createKtpOCR(options?: { base?: string; signal?: AbortSignal; integrity?: 'stric
 ```
 
 - `base` bawaan `/ktp-go/`. Semua aset (WASM, model, ORT) dicari di bawahnya.
-- Hash model dan WASM ditanam dari manifest `@coffee-dev/models`; mode
+- Hash model dan WASM ditanam dari manifest `ktp-go-models`; mode
   integritas bawaan `strict`.
 - Opsi eksplisit (`modelPath`, `models`, `wasmPath`, ...) tetap berlaku; bila `models` diberikan, manifest bawaan tidak dipakai.
-- Bila `@coffee-dev/models` tidak terpasang dan `models` tidak diberikan, galat jelas yang menyebut cara memasangnya.
+- Bila `ktp-go-models` tidak terpasang dan `models` tidak diberikan, galat jelas yang menyebut cara memasangnya.
 
 ### CLI
 
@@ -118,26 +118,25 @@ CSP bila memakai CDN sendiri lewat `base`.
 - `ktp-go` tetap bernama sama dan API eksplisit 0.1.x tetap berlaku, jadi
   versi berikutnya (0.2.0) tidak memutus pemakai lama.
 - Monorepo: `packages/js` tetap sebagai `ktp-go`; tambah `packages/models`
-  (`@coffee-dev/models`). Contoh React dan Compare dipindah ke API baru.
+  (`ktp-go-models`). Contoh React dan Compare dipindah ke API baru.
 - Alur rilis: tag memicu publish kedua paket dengan versi serempak. Publish
-  `@coffee-dev/models` dikunci sampai lisensi bobot disetujui; sementara itu
+  `ktp-go-models` dikunci sampai lisensi bobot disetujui; sementara itu
   `ktp-go` dapat terbit dan tanpa model terpasang `createKtpOCR()` memberi
   galat yang jelas.
 - Bobot model diambil saat `prepack` paket model lewat
   `scripts/fetch-models.mjs` (verifikasi hash), tidak pernah masuk Git.
-- Scope npm `@coffee-dev` (organisasi npm `coffee-dev`, sudah dibuat) dimiliki oleh
-  pemilik sebelum paket model bisa terbit.
+- Paket `ktp-go-models` tidak memakai scope npm (nama tanpa scope, masih bebas per 2026-12-14); amankan namanya dengan menerbitkannya, dan atur Trusted Publisher sendiri setelah terbit pertama kali.
 
 ## Diputuskan Anda
 
 - CLI menyalin ke origin sendiri, `base` bawaan `/ktp-go/`.
-- Dua paket: `ktp-go` dan `@coffee-dev/models`.
+- Dua paket: `ktp-go` dan `ktp-go-models`.
 - Tanpa opsi tingkat model; satu model adalah bawaan.
 
 ## Keputusan saya (mohon dikoreksi)
 
-- Aset ORT ikut di `@coffee-dev/models` (ktp-go tetap kecil).
-- `@coffee-dev/models` berstatus `optionalDependencies` supaya jalur tanpa model tersedia lewat `--omit=optional`.
+- Aset ORT ikut di `ktp-go-models` (ktp-go tetap kecil).
+- `ktp-go-models` berstatus `optionalDependencies` supaya jalur tanpa model tersedia lewat `--omit=optional`.
 - Versi kedua paket serempak, dan tag tunggal memicu keduanya.
 - Mode integritas bawaan `strict` di paket tipis.
 - Varian aset ORT (SIMD, satu thread) mengikuti yang dipakai sekarang; threaded ORT tetap di luar cakupan.
