@@ -34,7 +34,11 @@ Two modes (chosen by the driver, not the page):
 Evidence from the 2026-12-14 run (HeadlessChrome only): `PASS init`
 (`mode: "zero-config"`, module worker, ~0.5 s), `PASS recognize`
 (`meta.status=partial`, 14 fields, 13 ok + 1 invalid (`nik`,
-warning `NIK_REGION_UNKNOWN`), ~3.5 s), `PASS dispose`, `PASS
+warning `NIK_REGION_UNKNOWN`), ~3.5 s), `PASS recognize-12mp-photo`
+(a 3024x4032 synthetic JPEG is downscaled to 2048 px and recognized
+deterministically: two consecutive runs agree on all 14 values; three
+fields differ from the small-fixture run because JPEG re-encoding and
+resampling change the pixels, which is not a geometry regression), `PASS dispose`, `PASS
 wrong-base-hint` (message: `wasmLoader: /ktp-go-missing/ktp-core.wasm
 status 404 Not Found run \`npx ktp-go assets\` ...`). Server logs the
 served `/ktp-go/ort/*` requests as evidence.

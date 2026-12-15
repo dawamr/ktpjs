@@ -43,12 +43,16 @@ the printed URL (append `?auto=1` to run unattended).
    `recognize()` over the synthetic PNG fixture returns a contract-valid
    `KtpResult` (status `partial`, verification `unverified`, all 14 fields
    `missing`, `modelVersion: phase3-fake`).
-2. `abort-during-recognize` - aborting a call in flight rejects with
+2. `camera-sized-photo-3024x4032` - a synthetic 12.19 MP JPEG built in the
+   page is accepted and downscaled to the 2048 px working long side before
+   recognition (regression guard for `KtpUnsupportedInputError` on plain
+   phone photos).
+3. `abort-during-recognize` - aborting a call in flight rejects with
    `AbortError` (retried across a few attempts because the fake runner is
    fast).
-3. `dispose-then-recognize` - `dispose()` then `recognize()` and
+4. `dispose-then-recognize` - `dispose()` then `recognize()` and
    `initialize()` both reject `KtpDisposedError`.
-4. `worker-terminate-mid-call-fresh-worker` - the production worker
+5. `worker-terminate-mid-call-fresh-worker` - the production worker
    (`/sdk/worker.js`, raw protocol) is terminated with 20 recognizes
    queued; the page stays alive and a fresh SDK instance serves a
    contract-valid call afterwards. **Honest limit:** the termination
@@ -56,7 +60,7 @@ the printed URL (append `?auto=1` to run unattended).
    strictly mid-call. The Node suite's `worker-terminate` probe covers the
    deterministic mid-call case (it terminates only after the fake detect
    reports it was invoked).
-5. `main-thread-responsiveness` - rAF frame gaps and `setTimeout` drift
+6. `main-thread-responsiveness` - rAF frame gaps and `setTimeout` drift
    stay within 200 ms over a 700 ms window spanning a worker recognize.
 
 ## Evidence

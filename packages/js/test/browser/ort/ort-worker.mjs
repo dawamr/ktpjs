@@ -63,6 +63,32 @@ async function syntheticFixture() {
   if (!res.ok) throw new Error(`fixture fetch failed: ${res.status}`);
   return res.blob();
 }
+/** The same synthetic fixture drawn onto a 3024x4032 canvas and JPEG-encoded:
+ * camera-shaped input with synthetic content, never a real document. */
+async function cameraSizedPhoto() {
+  const WIDTH = 3024;
+  const HEIGHT = 4032;
+  const bitmap = await createImageBitmap(await syntheticFixture());
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2d context unavailable');
+  ctx.fillStyle = '#e8e6e1';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  const scale = Math.min((WIDTH * 0.9) / bitmap.width, (HEIGHT * 0.9) / bitmap.height);
+  const dw = Math.round(bitmap.width * scale);
+  const dh = Math.round(bitmap.height * scale);
+  ctx.drawImage(bitmap, Math.round((WIDTH - dw) / 2), Math.round((HEIGHT - dh) / 2), dw, dh);
+  bitmap.close();
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('toBlob returned null'))),
+      'image/jpeg',
+      0.92,
+    );
+  });
+}
 async function main() {
   try {
     let ocr;
@@ -124,6 +150,40 @@ async function main() {
         ),
         warningCodes: result.warnings.map((w) => w.code),
         warnings: result.warnings,
+      },
+    });
+    // 12 MP path: the same synthetic fixture drawn onto a 3024x4032 canvas and
+    // JPEG-encoded, i.e. the shape of a phone photo but with synthetic content.
+    // The SDK downscales it to the working long side (2048) before recognition.
+    // Determinism is the gate: two runs over the same photo must agree exactly.
+    // Field agreement with the small-fixture run is reported, not gated: JPEG
+    // re-encoding and resampling are real image changes, not geometry changes,
+    // and the result contract exposes no coordinates. No personal data:
+    // fictitious SINTETIS values only.
+    const t4 = performance.now();
+    const small = Object.fromEntries(Object.entries(result.fields).map(([k, f]) => [k, f.value]));
+    const photo = await cameraSizedPhoto();
+    const first = await ocr.recognize(photo);
+    const second = await ocr.recognize(photo);
+    const values = (r) =>
+      Object.fromEntries(Object.entries(r.fields).map(([k, f]) => [k, f.value]));
+    const firstValues = values(first);
+    const secondValues = values(second);
+    const unstable = Object.keys(firstValues).filter((k) => firstValues[k] !== secondValues[k]);
+    const differing = Object.keys(small).filter((k) => small[k] !== firstValues[k]);
+    await post({
+      scenario: 'recognize-12mp-photo',
+      status: unstable.length === 0 ? 'PASS' : 'FAIL',
+      elapsedMs: Math.round(performance.now() - t4),
+      report: {
+        source: '3024x4032 synthetic canvas from /synthetic/ktp-clean.png',
+        sourceMegapixels: 12.19,
+        jpegBytes: photo.size,
+        status: first.meta.status,
+        deterministicAcrossRuns: unstable.length === 0,
+        unstableFields: unstable,
+        fieldsDifferingFromSmallFixture: differing,
+        fieldStatuses: [...new Set(Object.values(first.fields).map((f) => f.status))],
       },
     });
     const t2 = performance.now();

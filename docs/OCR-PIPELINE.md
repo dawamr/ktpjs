@@ -82,6 +82,15 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
 
 1. **Input abstraction.** File/Blob/ImageBitmap/HTMLCanvasElement to a
    normalized pixel buffer. Buffer lives only for the duration of the call.
+   The SDK scales oversized frames down before transfer (`packages/js/src/normalizeInput.ts`):
+   the long side is clamped to 2048 px with aspect ratio preserved and
+   deterministic integer rounding. This keeps 12 MP phone photos (~3024x4032)
+   working while the detector still gets far more than its 736 px short-side
+   requirement, and it bounds main-thread RGBA memory (~33 MB instead of
+   ~48 MB). Blobs decode with EXIF orientation applied. Hard DoS caps
+   (64 MP, 16384 px per side, matching Go `image.MaxDimension`) reject with
+   `KtpUnsupportedInputError`. Detector boxes are mapped to the frame the Go
+   core receives; the SDK result contract exposes no coordinates.
 2. **Preprocessing.** Straighten the card, extract field regions. The
    fixed-layout row reconstruction trick (labels/values split by a value-column
    threshold, lines grouped by proximity) is a reference idea from

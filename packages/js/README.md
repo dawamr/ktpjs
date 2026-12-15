@@ -38,6 +38,10 @@ formulir otomatis.
   dan `warnings`.
 - 🛡️ **Integritas terjaga.** WASM dan model diverifikasi SHA-256; mode `strict`
   bawaan menolak (fail closed) saat hash tidak cocok.
+- 📷 **Foto kamera langsung jalan.** Gambar besar (mis. 3024x4032, 12 MP)
+  diperkecil otomatis ke sisi panjang 2048 px sebelum dikenali; orientasi EXIF
+  dihormati. Batas keras terpisah (64 MP, 16384 px per sisi) tetap menolak file
+  yang tidak wajar dengan `KtpUnsupportedInputError`.
 - 🧩 **Bertipe penuh.** Tipe TypeScript untuk opsi dan hasil sudah disertakan.
 - 📦 **Aset dari origin sendiri.** CLI `ktp-go assets` menyalin WASM, model, dan
   aset ONNX Runtime Web ke direktori publik aplikasi Anda. Tidak ada permintaan

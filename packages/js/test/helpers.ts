@@ -74,6 +74,8 @@ let imageSeq = 0;
 export function installImageMocks(options: InstallOptions = {}) {
   const created: FakeOffscreenCanvas[] = [];
   const bitmapDraws: unknown[] = [];
+  /** Arguments each createImageBitmap call received (source, options?). */
+  const bitmapOptions: unknown[] = [];
 
   class FakeImageDataImpl {
     width: number;
@@ -117,7 +119,8 @@ export function installImageMocks(options: InstallOptions = {}) {
   vi.stubGlobal('ImageData', FakeImageDataImpl);
   vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvasImpl);
   const closedBitmaps: unknown[] = [];
-  vi.stubGlobal('createImageBitmap', (source: unknown) => {
+  vi.stubGlobal('createImageBitmap', (source: unknown, bitmapOptionArg?: unknown) => {
+    bitmapOptions.push(bitmapOptionArg);
     if (options.createImageBitmapError) return Promise.reject(options.createImageBitmapError);
     const size = options.bitmapSize ?? { width: 4, height: 3 };
     imageSeq++;
@@ -133,7 +136,7 @@ export function installImageMocks(options: InstallOptions = {}) {
     return Promise.resolve(bitmap);
   });
 
-  return { created, bitmapDraws, closedBitmaps };
+  return { created, bitmapDraws, closedBitmaps, bitmapOptions };
 }
 
 export type FakeBitmap = {

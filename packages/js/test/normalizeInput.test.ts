@@ -96,11 +96,75 @@ describe('normalizeInput', () => {
     expect(closedBitmaps).toHaveLength(1);
   });
 
-  it('rejects an image above MAX_IMAGE_PIXELS', async () => {
-    installImageMocks({ bitmapSize: { width: 4000, height: 4000 } });
+  it('downscales a 12 MP phone photo (3024x4032) to the working long side', async () => {
+    const { created, bitmapDraws, closedBitmaps } = installImageMocks({
+      bitmapSize: { width: 3024, height: 4032 },
+    });
+    const imageData = await normalizeInput(new Blob(['x'], { type: 'image/jpeg' }));
+    expect(imageData.width).toBe(1536);
+    expect(imageData.height).toBe(2048);
+    expect(bitmapDraws).toHaveLength(1);
+    expect(created).toHaveLength(1);
+    expect(created[0].width).toBe(1536);
+    expect(created[0].height).toBe(2048);
+    expect(closedBitmaps).toHaveLength(1);
+  });
+
+  it('decodes Blobs with EXIF orientation applied (from-image)', async () => {
+    const { bitmapOptions } = installImageMocks();
+    await normalizeInput(new Blob(['x'], { type: 'image/jpeg' }));
+    expect(bitmapOptions[0]).toEqual({ imageOrientation: 'from-image' });
+  });
+
+  it('downscales an oversized ImageBitmap in place without closing it', async () => {
+    const { created, closedBitmaps } = installImageMocks();
+    const bitmap = { width: 3024, height: 4032, close() {} } as unknown as ImageBitmap;
+    const imageData = await normalizeInput(bitmap);
+    expect(imageData.width).toBe(1536);
+    expect(imageData.height).toBe(2048);
+    expect(created[0].width).toBe(1536);
+    expect(closedBitmaps).toHaveLength(0);
+  });
+
+  it('downscales an oversized canvas into a new buffer and leaves the canvas intact', async () => {
+    const { created } = installImageMocks();
+    const canvas = makeCanvas(3024, 4032);
+    const imageData = await normalizeInput(canvas);
+    expect(imageData.width).toBe(1536);
+    expect(imageData.height).toBe(2048);
+    expect(canvas.width).toBe(3024);
+    expect(canvas.height).toBe(4032);
+    expect(created).toHaveLength(1);
+  });
+
+  it('is deterministic: the same input yields the same output size', async () => {
+    installImageMocks({ bitmapSize: { width: 3024, height: 4032 } });
+    const a = await normalizeInput(new Blob(['x']));
+    const b = await normalizeInput(new Blob(['x']));
+    expect([a.width, a.height]).toEqual([b.width, b.height]);
+  });
+
+  it('keeps aspect ratio for a wide image above the working long side', async () => {
+    installImageMocks({ bitmapSize: { width: 4032, height: 3024 } });
+    const imageData = await normalizeInput(new Blob(['x']));
+    expect(imageData.width).toBe(2048);
+    expect(imageData.height).toBe(1536);
+  });
+
+  it('rejects an image above the hard pixel cap (64 MP)', async () => {
+    installImageMocks({ bitmapSize: { width: 9000, height: 9000 } });
     await expect(normalizeInput(new Blob(['x'], { type: 'image/png' }))).rejects.toMatchObject({
       name: 'KtpUnsupportedInputError',
       code: 'UNSUPPORTED_INPUT',
+      message: expect.stringContaining('hard'),
+    });
+  });
+
+  it('rejects an image above the hard side cap (16384 px)', async () => {
+    installImageMocks({ bitmapSize: { width: 20000, height: 100 } });
+    await expect(normalizeInput(new Blob(['x'], { type: 'image/png' }))).rejects.toMatchObject({
+      name: 'KtpUnsupportedInputError',
+      message: expect.stringContaining('16384'),
     });
   });
 
@@ -120,11 +184,12 @@ describe('normalizeInput', () => {
     });
   });
 
-  it('rejects a canvas above MAX_IMAGE_PIXELS', async () => {
+  it('rejects a canvas above the hard pixel cap', async () => {
     installImageMocks();
-    await expect(normalizeInput(makeCanvas(4000, 4000))).rejects.toMatchObject({
+    await expect(normalizeInput(makeCanvas(9000, 9000))).rejects.toMatchObject({
       name: 'KtpUnsupportedInputError',
       code: 'UNSUPPORTED_INPUT',
+      message: expect.stringContaining('hard'),
     });
   });
 

@@ -330,6 +330,49 @@ async function mainThreadResponsiveness() {
   };
 }
 
+// Probe 7: a synthetic 3024x4032 (12.19 MP) camera-sized JPEG is accepted and
+// downscaled before recognition. The image is generated in-page (gradient plus
+// a fixed pattern, no real document and no personal data) so the real
+// browser decode + resample path is exercised, not a mock.
+async function cameraSizedPhoto() {
+  const WIDTH = 3024;
+  const HEIGHT = 4032;
+  const source = document.createElement('canvas');
+  source.width = WIDTH;
+  source.height = HEIGHT;
+  const ctx = source.getContext('2d');
+  if (!ctx) throw new Error('2d context unavailable');
+  const gradient = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
+  gradient.addColorStop(0, '#f2f2f2');
+  gradient.addColorStop(1, '#9aa0a6');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = '#202124';
+  for (let y = 240; y < HEIGHT - 240; y += 240) {
+    ctx.fillRect(240, y, WIDTH - 480, 48);
+  }
+  const blob = await new Promise((resolve, reject) => {
+    source.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('toBlob returned null'))),
+      'image/jpeg',
+      0.9,
+    );
+  });
+  const t0 = performance.now();
+  const result = await window.__ktpOcr.recognize(blob);
+  const recognizeMs = Math.round(performance.now() - t0);
+  const problems = contractProblems(result);
+  if (problems.length) throw new Error(`camera-sized contract violations: ${problems.join('; ')}`);
+  return {
+    ok: true,
+    sourceWidth: WIDTH,
+    sourceHeight: HEIGHT,
+    sourceMegapixels: Number(((WIDTH * HEIGHT) / 1e6).toFixed(2)),
+    blobBytes: blob.size,
+    recognizeMs,
+    resultStatus: result.meta.status,
+  };
+}
 async function main() {
   $('env').textContent =
     navigator.userAgent + ' | cores: ' + (navigator.hardwareConcurrency ?? '?');
@@ -342,6 +385,7 @@ async function main() {
   log('env: ' + navigator.userAgent);
 
   await runProbe('init-ready+recognize-e2e', initAndRecognize);
+  await runProbe('camera-sized-photo-3024x4032', cameraSizedPhoto);
   await runProbe('abort-during-recognize', abortDuringRecognize);
   await runProbe('dispose-then-recognize', disposeThenRecognize);
   await runProbe('worker-terminate-mid-call-fresh-worker', terminateMidCallFreshWorker);
