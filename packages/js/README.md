@@ -249,8 +249,8 @@ public/ktp-go/
 ├── wasm_exec.js
 ├── detection/PP-OCRv6_det_small.onnx
 ├── recognition/PP-OCRv6_rec_small.onnx
-├── ort/ort-wasm-simd-threaded.jsep.mjs
-├── ort/ort-wasm-simd-threaded.jsep.wasm
+├── ort/ort-wasm-simd-threaded.mjs
+├── ort/ort-wasm-simd-threaded.wasm
 └── manifest.json
 ```
 

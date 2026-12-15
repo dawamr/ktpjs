@@ -131,7 +131,7 @@ synthetic-fixtures:
 .PHONY: test-ort-node
 test-ort-node: build-wasm synthetic-fixtures
 	mkdir -p packages/js/test/wasm-integration/gen
-	cd packages/js && ./node_modules/.bin/esbuild test/wasm-integration/ort-node-entry.ts --bundle --format=esm --platform=node --target=node26 --external:onnxruntime-web --outfile=test/wasm-integration/gen/ort-runner.mjs
+	cd packages/js && ./node_modules/.bin/esbuild test/wasm-integration/ort-node-entry.ts --bundle --format=esm --platform=node --target=node26 --external:onnxruntime-web/wasm --outfile=test/wasm-integration/gen/ort-runner.mjs
 	KTP_WASM=$(CURDIR)/dist/wasm/ktp-core.wasm KTP_WASM_EXEC=$(CURDIR)/dist/wasm/wasm_exec.js KTP_MODELS=$(CURDIR)/models KTP_SYNTH=$(CURDIR)/dist/synthetic $(NODE) --test packages/js/test/wasm-integration/ort.test.mjs
 # Task 6: HeadlessChrome E2E: the built SDK worker runs the REAL ORT pipeline
 # over the synthetic fixture in a real module worker. Evidence label:
@@ -148,7 +148,7 @@ test-ort-browser: build-wasm build-js synthetic-fixtures
 .PHONY: measure-ort
 measure-ort: build-wasm build-js synthetic-fixtures
 	mkdir -p packages/js/test/wasm-integration/gen
-	cd packages/js && ./node_modules/.bin/esbuild test/wasm-integration/ort-node-entry.ts --bundle --format=esm --platform=node --target=node26 --external:onnxruntime-web --outfile=test/wasm-integration/gen/ort-runner.mjs
+	cd packages/js && ./node_modules/.bin/esbuild test/wasm-integration/ort-node-entry.ts --bundle --format=esm --platform=node --target=node26 --external:onnxruntime-web/wasm --outfile=test/wasm-integration/gen/ort-runner.mjs
 	$(NODE) packages/js/test/ort/measure.mjs
 	$(NODE) packages/js/test/ort/measure-browser-run.mjs
 # Task 8: LOCAL-ONLY parity harness. Runs ONLY on the owner's machine: reads
@@ -160,7 +160,7 @@ measure-ort: build-wasm build-js synthetic-fixtures
 parity-local: build-wasm
 	@if [ ! -f models/manifest.json ]; then echo "parity-local: models missing; run: node scripts/fetch-models.mjs"; exit 1; fi
 	mkdir -p packages/js/test/wasm-integration/gen
-	cd packages/js && ./node_modules/.bin/esbuild test/wasm-integration/ort-node-entry.ts --bundle --format=esm --platform=node --target=node26 --external:onnxruntime-web --outfile=test/wasm-integration/gen/ort-runner.mjs
+	cd packages/js && ./node_modules/.bin/esbuild test/wasm-integration/ort-node-entry.ts --bundle --format=esm --platform=node --target=node26 --external:onnxruntime-web/wasm --outfile=test/wasm-integration/gen/ort-runner.mjs
 	KTP_MODELS=$(CURDIR)/models $(NODE) packages/js/test/parity/parity-local.mjs --samples-dir $(CURDIR)/dummy-sample-ktp $(PARITY_ARGS)
 .PHONY: clean
 clean:

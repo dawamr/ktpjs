@@ -14,7 +14,7 @@ const APP = path.dirname(fileURLToPath(import.meta.url));
 // file sits next to the served dist/index.js), so no worker-plugin config is
 // needed. .wasm is served as application/wasm by Vite out of the box.
 //
-// ONNX Runtime Web dynamic-imports its glue (`ort-wasm-*.jsep.mjs`) straight
+// ONNX Runtime Web dynamic-imports its glue (`ort-wasm-*.mjs`) straight
 // from wasmPaths; Vite's dev transform would append `?import` and fail on a
 // public/ asset ("Assets in public cannot be imported from JavaScript"). This
 // middleware serves those assets raw, before the transform pipeline; the

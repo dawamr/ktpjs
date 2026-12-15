@@ -54,7 +54,7 @@ beforeAll(async () => {
     base: '/ktp-go/',
     ort: {
       dir: 'ort',
-      files: ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm'],
+      files: ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'],
     },
     models: (tracked.models ?? []).map((m) => ({
       id: m.id,
@@ -109,8 +109,8 @@ describe.skipIf(!hasWasm)('ktp-go assets CLI', () => {
       'detection/PP-OCRv6_det_small.onnx',
       'detection/lcnet100_h_e_bifpn_256_fp32.onnx',
       'recognition/PP-OCRv6_rec_small.onnx',
-      'ort/ort-wasm-simd-threaded.jsep.mjs',
-      'ort/ort-wasm-simd-threaded.jsep.wasm',
+      'ort/ort-wasm-simd-threaded.mjs',
+      'ort/ort-wasm-simd-threaded.wasm',
       'manifest.json',
     ];
     for (const rel of expected) {
@@ -146,8 +146,8 @@ describe.skipIf(!hasWasm)('ktp-go assets CLI', () => {
       'detection/PP-OCRv6_det_small.onnx',
       'detection/lcnet100_h_e_bifpn_256_fp32.onnx',
       'recognition/PP-OCRv6_rec_small.onnx',
-      'ort/ort-wasm-simd-threaded.jsep.mjs',
-      'ort/ort-wasm-simd-threaded.jsep.wasm',
+      'ort/ort-wasm-simd-threaded.mjs',
+      'ort/ort-wasm-simd-threaded.wasm',
       'manifest.json',
     ];
     const mtimesBefore = [];

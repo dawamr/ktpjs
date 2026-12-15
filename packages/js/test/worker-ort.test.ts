@@ -1,11 +1,11 @@
-import { env, InferenceSession } from 'onnxruntime-web';
+import { env, InferenceSession } from 'onnxruntime-web/wasm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { KtpModelLoadError } from '../src/errors';
 import { loadModel } from '../src/modelLoader';
 import { FAKE_CHARSET, selectRunner } from '../src/runnerSelection';
 import type { KtpModels } from '../src/types';
 
-vi.mock('onnxruntime-web', () => ({
+vi.mock('onnxruntime-web/wasm', () => ({
   env: { wasm: { numThreads: 8, wasmPaths: 'unset' } },
   InferenceSession: { create: vi.fn() },
   Tensor: class {},

@@ -12,7 +12,7 @@ Phase 3 layout:
 - `types.ts`: options/result contract; `errors.ts`: error hierarchy.
 
 Build (`pnpm --filter ktp-go run build`)
-: `tsc -p tsconfig.build.json` emits declarations, then esbuild bundles `dist/worker.js` and `dist/index.js` as self-contained ESM (platform browser), so `new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })` resolves to a loadable module worker and native-ESM consumers need no bundler config. The worker is ESM (not a classic IIFE) because the ORT wasm glue is loaded with a dynamic `import()`, which classic workers do not support; ORT assets are self-hosted from `${wasmPath}ort/` (default `ort-wasm-simd-threaded.jsep.{mjs,wasm}`).
+: `tsc -p tsconfig.build.json` emits declarations, then esbuild bundles `dist/worker.js` and `dist/index.js` as self-contained ESM (platform browser), so `new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })` resolves to a loadable module worker and native-ESM consumers need no bundler config. The worker is ESM (not a classic IIFE) because the ORT wasm glue is loaded with a dynamic `import()`, which classic workers do not support; ORT assets are self-hosted from `${wasmPath}ort/` (default `ort-wasm-simd-threaded.{mjs,wasm}`).
 
 Status and evidence boundary: the SDK runs the real inference path when the
 `models` option is present (ORT Web 1.26.0, single-threaded WASM EP,

@@ -16,9 +16,9 @@ const FETCH_SCRIPT = join(REPO_ROOT, 'scripts', 'fetch-models.mjs');
 const ASSETS_DIR = join(PKG_ROOT, 'assets');
 const ORT_DIR = join(ASSETS_DIR, 'ort');
 /** The exact ORT asset names the existing ORT browser E2E actually loads
- * (recorded from `make test-ort-browser` with onnxruntime-web 1.26.0: ORT
- * 1.26.0's wasm backend requests the jsep glue + wasm pair). */
-const ORT_FILES = ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm'];
+ * (recorded from `make test-ort-browser` with onnxruntime-web 1.26.0: the
+ * non-JSEP glue + wasm pair; WASM EP only, WebGPU out of scope). */
+const ORT_FILES = ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'];
 
 function fetchModels() {
   const dest = join(PKG_ROOT, 'assets');

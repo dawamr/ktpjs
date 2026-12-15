@@ -11,8 +11,8 @@ const tracked = JSON.parse(
 
 /** The exact ORT asset names the existing ORT browser E2E actually loads
  * (recorded from `make test-ort-browser` with onnxruntime-web 1.26.0:
- * ORT 1.26.0's wasm backend requests the jsep glue + wasm pair). */
-const ORT_FILES = ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm'];
+ * non-JSEP glue + wasm pair; WASM EP only, WebGPU out of scope). */
+const ORT_FILES = ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'];
 
 const HEX64 = /^[0-9a-f]{64}$/;
 

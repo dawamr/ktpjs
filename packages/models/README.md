@@ -21,8 +21,8 @@ workflow skips this package. `ktp-go` works without it.
   `THIRD-PARTY-NOTICES`; provenance (source, SHA-256, watermark status,
   MIDV training-data risk) is recorded in the tracked `models/manifest.json`.
 - `assets/ort/`: the exact ONNX Runtime Web 1.26.0 assets the SDK worker
-  actually loads (`ort-wasm-simd-threaded.jsep.mjs` + `.wasm`, recorded from
-  the HeadlessChrome ORT E2E). Never committed.
+  actually loads (`ort-wasm-simd-threaded.mjs` + `.wasm`, recorded from
+  the HeadlessChrome ORT E2E; non-JSEP build, WASM EP only). Never committed.
 - `src/manifest.ts`: generated manifest (model ids, file names, hashes, sizes,
   ORT asset names). Regenerated at `prepack` from the tracked
   `models/manifest.json`. It deliberately records no WASM hash: the WASM core

@@ -1,4 +1,4 @@
-import { env, InferenceSession, Tensor } from 'onnxruntime-web';
+import { env, InferenceSession, Tensor } from 'onnxruntime-web/wasm';
 import { KtpRecognitionError } from './errors';
 import { loadModel, type ModelSpec } from './modelLoader';
 import type { IntegrityMode } from './wasmLoader';

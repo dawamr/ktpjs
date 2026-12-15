@@ -44,8 +44,8 @@ describe.skipIf(!ready)('copy-assets.mjs (ktp-go zero-config layout)', () => {
       'manifest.json',
       'detection/PP-OCRv6_det_small.onnx',
       'recognition/PP-OCRv6_rec_small.onnx',
-      'ort/ort-wasm-simd-threaded.jsep.mjs',
-      'ort/ort-wasm-simd-threaded.jsep.wasm',
+      'ort/ort-wasm-simd-threaded.mjs',
+      'ort/ort-wasm-simd-threaded.wasm',
     ];
     for (const rel of files) {
       expect(fs.existsSync(path.join(KTP_GO_DIR, rel)), rel).toBe(true);

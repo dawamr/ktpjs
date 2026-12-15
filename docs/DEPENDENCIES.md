@@ -29,11 +29,11 @@ the self-hosted ORT Web assets; weights and ORT assets are fetched/copied at
 `prepack` and are gitignored, never published until the weight license is
 approved (`docs/OPEN-DECISIONS.md`, decision 3).
 
-| Package         | Version | Justification                                                                                                                                                                                                                                            |
-| --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| typescript      | 7.0.2   | Compiles and type-checks the manifest export surface (`tsc -p tsconfig.build.json`), same pinned compiler as the rest of the workspace.                                                                                                                  |
-| vitest          | 5.1.2   | Test runner for the manifest tests (schema, hashes, `resolveAssetPath`), shared via the root store.                                                                                                                                                      |
-| onnxruntime-web | 1.26.0  | Source of the ORT Web assets shipped with the models package (`ort-wasm-simd-threaded.jsep.{mjs,wasm}`, the exact pair the existing HeadlessChrome ORT E2E loads). Exact-pinned; devDependency used only by `scripts/prepare-assets.mjs` to copy assets. |
+| Package         | Version | Justification                                                                                                                                                                                                                                                                     |
+| --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| typescript      | 7.0.2   | Compiles and type-checks the manifest export surface (`tsc -p tsconfig.build.json`), same pinned compiler as the rest of the workspace.                                                                                                                                           |
+| vitest          | 5.1.2   | Test runner for the manifest tests (schema, hashes, `resolveAssetPath`), shared via the root store.                                                                                                                                                                               |
+| onnxruntime-web | 1.26.0  | Source of the ORT Web assets shipped with the models package (`ort-wasm-simd-threaded.{mjs,wasm}`, the exact pair the existing HeadlessChrome ORT E2E loads; non-JSEP build, WASM EP only). Exact-pinned; devDependency used only by `scripts/prepare-assets.mjs` to copy assets. |
 
 ## examples/react (`@internal/example-react`)
 
@@ -56,7 +56,8 @@ det/rec forward passes in Node and HeadlessChrome only (Safari/Firefox
 untested). Staying on the pinned version through production promotion is
 pending the spike review; no other changes to the runtime dependency set.
 `packages/models` ships the two ORT assets the browser E2E proves are loaded
-(`ort-wasm-simd-threaded.jsep.mjs`/`.wasm`); the other glue variants stay in
+(`ort-wasm-simd-threaded.mjs`/`.wasm`, non-JSEP: WebGPU out of scope,
+`numThreads = 1`); the other glue variants stay in
 the npm package and are not copied.
 
 ## DocAligner lcnet100 corner weights (Task 7, tilted-photo alignment)

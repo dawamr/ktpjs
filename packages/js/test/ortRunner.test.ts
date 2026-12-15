@@ -61,7 +61,7 @@ const mock = vi.hoisted(() => {
   };
 });
 
-vi.mock('onnxruntime-web', () => ({
+vi.mock('onnxruntime-web/wasm', () => ({
   env: mock.env,
   InferenceSession: mock.MockSession,
   Tensor: mock.MockTensor,

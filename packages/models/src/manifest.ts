@@ -32,8 +32,8 @@ export const MODELS_MANIFEST: ModelsManifest = {
   schemaVersion: 1,
   base: '/ktp-go/',
   ort: { dir: 'ort', files: [
-  'ort-wasm-simd-threaded.jsep.mjs',
-  'ort-wasm-simd-threaded.jsep.wasm',
+  'ort-wasm-simd-threaded.mjs',
+  'ort-wasm-simd-threaded.wasm',
   ] },
   models: [
   { id: 'pp-ocrv6-det-small', kind: 'detection', file: 'PP-OCRv6_det_small.onnx', sha256: '090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f', sizeBytes: 9929594 },
