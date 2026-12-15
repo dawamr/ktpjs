@@ -1,6 +1,6 @@
 # Foto miring: pelurusan kartu (design)
 
-Status: disetujui pemilik pada 2026-12-15 dengan syarat jalur data bersih (MIT). Belum ada kode.
+Status: disetujui pemilik pada 2026-12-15; model diubah ke DocAligner (lihat revisi di bawah). Belum ada kode.
 
 ## Tujuan dan alasan
 
@@ -68,3 +68,18 @@ Konsekuensi rancangan, pilihan koordinator:
   terverifikasi; bila tidak, orientasi 90/180 memakai skor teks tanpa model.
 - Poin keputusan 2-5 (NOTICE, sumber bobot, tanpa watermark, izin redistribusi) tetap harus
   dipenuhi sebelum `ktp-go-models` terbit.
+
+## Revisi keputusan pemilik (2026-12-15, lebih baru dari bagian di atas)
+
+Pemilik memilih **DocAligner lcnet100** (kode dan bobot Apache-2.0) sebagai model sudut kartu, menggantikan UVDoc.
+Bagian "Keputusan pemilik" di atas yang menyebut UVDoc sebagai model rektifikasi digantikan oleh ini.
+
+- Sumber: DocAligner resmi (DocsaidLab) atau berkas `corners.onnx` int8 dari `@ktp-kit/models` yang berlisensi
+  Apache-2.0 (kompresi bobot int8 tercatat sebagai modifikasi di THIRD_PARTY_NOTICES mereka). Distribusi ulang
+  wajib menyertakan teks Apache-2.0, NOTICE, dan catatan modifikasi. Tidak ada kode ktp-kit yang disalin.
+- Risiko terbuka: data latih campur MIDV (lisensi belum terverifikasi). Pemilik menerima peninjauan ulang;
+  sign-off tetap diperlukan sebelum `ktp-go-models` terbit.
+- Perlu diukur sebelum rilis: akurasi varian int8 vs fp32 pada data berizin (agregat saja), dan latensi di HP nyata.
+- UVDoc tidak dipakai; lokalisasi kartu klasik tidak lagi menjadi syarat utama dan hanya menjadi fallback bila
+  sudut tidak yakin.
+- doc_ori / orientasi: tetap sesuai catatan sebelumnya (skor teks tanpa model kecuali lisensi dataset terverifikasi).
