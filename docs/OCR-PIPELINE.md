@@ -91,11 +91,30 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
    (64 MP, 16384 px per side, matching Go `image.MaxDimension`) reject with
    `KtpUnsupportedInputError`. Detector boxes are mapped to the frame the Go
    core receives; the SDK result contract exposes no coordinates.
-2. **Preprocessing.** Straighten the card, extract field regions. The
+2. **Preprocessing.** Straighten the card, extract field regions. Orientation
+   is handled without a model: `image.Rotate` provides exact 90/180/270
+   quarter turns (pure Go, checked allocation) and the pipeline runs a
+   bounded, deterministic orientation pass described next. Homography/perspective
+   alignment (DocAligner + warp) is still not yet implemented.
+   The
    fixed-layout row reconstruction trick (labels/values split by a value-column
    threshold, lines grouped by proximity) is a reference idea from
    `docs/REFERENCES.md`, to be reimplemented independently with our own
    geometry model and an explicit "no reliable row" path.
+   **Orientation pass (implemented, text score only).** `Pipeline.Run`
+   scores the straight result from OCR output that already exists: KTP label
+   text in the decoded lines, a valid NIK, and the count of `ok` fields,
+   model-free and deterministic. Only when that score is low and the straight
+   pass actually decoded letters does it try bounded rotation candidates:
+   portrait tensors try 90/180/270 in a fixed order, landscape tensors try
+   only 180. Each candidate rotates the tensor in place and re-runs the same
+   stages; a candidate wins only on a strictly higher score (ties keep the
+   straight result), and the pass stops at the first non-low score. Candidate
+   stage failures are ignored (the straight result survives); cancellation
+   returns `CANCELLED`. A strong straight card pays no extra inference, and
+   the result API and warning order are unchanged (no new warning codes).
+   Evidence: synthetic pipeline tests only; no accuracy claim, and rotated
+   photo results stay `unverified`.
 3. **Detection.** Text-box detection on the aligned card; postprocessing to
    line boxes. The Phase 4 spike uses the PP-OCRv6 small det model with
    `detection.DefaultDBParams()` (thresh 0.3, box thresh 0.5, unclip 1.6,

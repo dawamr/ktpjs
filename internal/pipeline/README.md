@@ -31,6 +31,25 @@ points this way on purpose):
   partial. The parser never sees geometry; `meta.status` is `partial` unless
   every field is ok (`complete`).
 
+## Orientation pass (Task 2)
+
+`Run` converts the tensor once through `runStages`, which owns the
+Detect -> Recognize -> Decode -> layout/parse chain. That straight result is
+scored by `orientationScore`: KTP label text in the decoded lines, a valid
+NIK, and the number of `ok` fields, all deterministic and model-free. Only
+when the score is below `lowOrientationThreshold` **and** the straight pass
+produced at least one line with letters (a real card at a wrong angle still
+yields garbled text; a blank frame is not "wrong orientation") does `Run`
+try bounded candidates: portrait tensors try 90/180/270 in that fixed order,
+landscape tensors try only 180. Each candidate rotates the tensor in place
+(`rotateTensor`, exact quarter-turn mapping, same as `image.Rotate`) and
+re-runs the same stages. A candidate wins only on a strictly higher score, so
+ties keep the straight result; the pass stops as soon as a candidate scores
+non-low. A candidate's non-cancellation stage error is ignored and the
+straight result is returned; a cancellation while a candidate runs returns
+`CANCELLED`. A strong straight card costs no extra inference. Result API and
+warning order are unchanged: no new warning codes are added.
+
 `meta.durationMs` is measured inside `Run`; `meta.verification` is forced to
 `unverified` by `MarshalJSON`. Phase 4 adds the real OCR path: the JS worker
 selects an ONNX Runtime Web runner (`runnerSelection.ts`) when `config.models`

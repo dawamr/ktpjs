@@ -65,35 +65,45 @@ func (p Pipeline) Run(ctx context.Context, in Tensor) ktp.Result {
 		}))
 	}
 
-	detected, boxes, err := p.Detector.Detect(ctx, in)
-	if err != nil {
-		return p.finish(start, p.detectorFailure(err))
-	}
-	recognized, err := p.Recognizer.Recognize(ctx, detected)
-	if err != nil {
-		return p.finish(start, p.recognitionFailure(err))
-	}
-	lines, err := p.Decoder.Decode(ctx, recognized, boxes)
-	if err != nil {
-		return p.finish(start, p.recognitionFailure(err))
+	result, lines, stageErr := p.runStages(ctx, in)
+	if stageErr != nil {
+		if stageErr.kind == stageDetection {
+			return p.finish(start, p.detectorFailure(stageErr.err))
+		}
+		return p.finish(start, p.recognitionFailure(stageErr.err))
 	}
 
-	var result ktp.Result
-	if p.Layout {
-		// Row reconstruction path: group decoded lines into rows, split
-		// label/value columns, join alamat continuations, parse rows, then
-		// apply the conservative numeric repair. Lines without boxes (a
-		// legacy/fake source) are dropped by row grouping: zero rows is not
-		// an error, the result is all-missing partial per contract.
-		result = runLayoutRows(lines)
-	} else {
-		// Legacy Phase 4 path: byte-identical to the pre-layout pipeline.
-		result = parser.ParseLines(lines)
+	// Rotation is a bounded text-only fallback: a strong straight result
+	// returns immediately. Portrait tensors try quarter turns; landscape
+	// tensors try only 180 degrees. A candidate wins only on a strictly
+	// higher deterministic text score, so ties preserve the original result.
+	best, bestScore := result, orientationScore(result, lines)
+	if wantsRotation(bestScore, lines) && ctx.Err() == nil {
+		for _, degrees := range orientationCandidates(in) {
+			if err := ctx.Err(); err != nil {
+				return p.finish(start, cancelledResult(err))
+			}
+			rotated, rotateErr := rotateTensor(in, degrees)
+			if rotateErr != nil {
+				break // unsupported tensor geometry: retain the straight result
+			}
+			candidate, candidateLines, candidateErr := p.runStages(ctx, rotated)
+			if candidateErr != nil {
+				if errors.Is(candidateErr.err, context.Canceled) || errors.Is(candidateErr.err, context.DeadlineExceeded) {
+					return p.finish(start, cancelledResult(candidateErr.err))
+				}
+				continue // candidate runner failure must not fail the original run
+			}
+			score := orientationScore(candidate, candidateLines)
+			if score > bestScore {
+				best, bestScore = candidate, score
+				if !isLowOrientationScore(score) {
+					break // a readable card: stop before trying further turns
+				}
+			}
+		}
 	}
-	result.Warnings = append(result.Warnings, validation.AddNIKConsistencyWarnings(result.Fields)...)
-	result.Meta.ModelVersion = p.modelVersion()
-	result.Meta.Status = processingStatus(result.Fields)
-	return p.finish(start, result)
+	return p.finish(start, best)
 }
 
 // runLayoutRows reconstructs rows from the decoded lines and parses them.
