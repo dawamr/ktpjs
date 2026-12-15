@@ -44,8 +44,12 @@ try bounded candidates: portrait tensors try 90/180/270 in that fixed order,
 landscape tensors try only 180. Each candidate rotates the tensor in place
 (`rotateTensor`, exact quarter-turn mapping, same as `image.Rotate`) and
 re-runs the same stages. A candidate wins only on a strictly higher score, so
-ties keep the straight result; the pass stops as soon as a candidate scores
-non-low. A candidate's non-cancellation stage error is ignored and the
+ties keep the straight result; the best candidate is chosen across every angle
+that was tried. A candidate ends the search early only when it is readable:
+at least one `ok` field and a score above the threshold. Label text alone can
+score at the threshold with no parsed field (a wrong quarter turn often does),
+so that alone never ends the search; the remaining bounded turn still runs. A
+candidate's non-cancellation stage error is ignored and the
 straight result is returned; a cancellation while a candidate runs returns
 `CANCELLED`. A strong straight card costs no extra inference. Result API and
 warning order are unchanged: no new warning codes are added.

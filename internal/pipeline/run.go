@@ -104,9 +104,14 @@ func (p Pipeline) Run(ctx context.Context, in Tensor) ktp.Result {
 			if score > bestScore {
 				best, bestScore = candidate, score
 				bestInput, bestBoxes = rotated, candidateBoxes
-				if !isLowOrientationScore(score) {
-					break // a readable card: stop before trying further turns
+				if isReadableOrientation(candidate, score) {
+					// A candidate that parsed fields and scored above the
+					// threshold is readable: stop before trying further turns.
+					break
 				}
+				// A higher score that parsed nothing (label text only) is not
+				// readable: keep it as the best so far but still try the
+				// remaining bounded turn, which may be the one that parses.
 			}
 		}
 	}

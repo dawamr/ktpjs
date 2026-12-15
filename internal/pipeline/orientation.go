@@ -85,6 +85,20 @@ func orientationScore(result ktp.Result, lines []parser.TextLine) int {
 	return score
 }
 
+// okOrientationFields counts the fields that reached "ok" in a result. Unlike
+// orientationScore it ignores label text entirely, so it is the honest signal
+// that a candidate actually became readable instead of merely producing KTP
+// label words (a wrong quarter turn can yield labels with no parsed field).
+func okOrientationFields(result ktp.Result) int {
+	count := 0
+	for _, name := range ktp.AllFields {
+		if field, ok := result.Fields[name]; ok && field.Status == ktp.StatusOK {
+			count++
+		}
+	}
+	return count
+}
+
 // ktpLabelHits counts recognized KTP field labels in one line, capped so a
 // single noisy line cannot dominate the score.
 func ktpLabelHits(text string) int {
@@ -168,6 +182,15 @@ func hasLetter(text string) bool {
 		}
 	}
 	return false
+}
+
+// isReadableOrientation reports whether a candidate result actually parsed
+// content: at least one ok field and a score above the low threshold. Label
+// text alone is not enough, because a wrong quarter turn can emit KTP label
+// words and score at the threshold while no field parses. Only a readable
+// candidate ends the rotation search early.
+func isReadableOrientation(result ktp.Result, score int) bool {
+	return okOrientationFields(result) > 0 && !isLowOrientationScore(score)
 }
 
 // orientationCandidates returns the bounded, deterministic rotation schedule

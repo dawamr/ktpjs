@@ -109,8 +109,11 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
    portrait tensors try 90/180/270 in a fixed order, landscape tensors try
    only 180. Each candidate rotates the tensor in place and re-runs the same
    stages; a candidate wins only on a strictly higher score (ties keep the
-   straight result), and the pass stops at the first non-low score. Candidate
-   stage failures are ignored (the straight result survives); cancellation
+   straight result), the best candidate is chosen across every tried angle, and
+   the pass stops early only at a readable candidate (at least one ok field and
+   a non-low score). Label text alone can reach the threshold with no parsed
+   field, so a label-hit-only candidate never ends the search and the remaining
+   bounded turn still runs. Candidate stage failures are ignored (the straight result survives); cancellation
    returns `CANCELLED`. A strong straight card pays no extra inference, and
    the result API and warning order are unchanged (no new warning codes).
    Evidence: synthetic pipeline tests only; no accuracy claim, and rotated
