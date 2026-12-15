@@ -189,3 +189,29 @@ func TestCropResizeReturnsOrderedClampedBoxes(t *testing.T) {
 		}
 	}
 }
+
+func TestCropResizeUsesBilinear(t *testing.T) {
+	// A 2x1 horizontal gradient cropped to width 4 must be bilinearly
+	// interpolated (0,64,191,255), not nearest-duplicated (0,0,255,255).
+	// recHeight 2 vertically duplicates the single row identically in both
+	// samplers, so the x profile isolates the resampler.
+	src := image.Image{Width: 2, Height: 1, Format: image.PixelRGB8,
+		Pix: []uint8{0, 0, 0, 255, 255, 255}}
+	tsr, _, err := CropResize(src, []Box{{X0: 0, Y0: 0, X1: 2, Y1: 1}}, 2)
+	if err != nil {
+		t.Fatalf("CropResize: %v", err)
+	}
+	if tsr.Shape[3] != 4 {
+		t.Fatalf("batch width = %d, want 4", tsr.Shape[3])
+	}
+	norm := func(v float32) float32 { return (v/255.0 - 0.5) / 0.5 }
+	// R plane is plane index 2; row 0 x=0..3.
+	plane := 2 * 2 * tsr.Shape[3]
+	want := []float32{norm(0), norm(64), norm(191), norm(255)}
+	for x, w := range want {
+		got := tsr.Data[plane+x]
+		if got < w-0.01 || got > w+0.01 {
+			t.Fatalf("R pixel x=%d = %v, want %v (bilinear, not nearest)", x, got, w)
+		}
+	}
+}

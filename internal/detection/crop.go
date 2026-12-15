@@ -16,7 +16,8 @@ import (
 const MaxRecWidth = 1280
 
 // CropResize crops each box from the RGB8 source, resizes to recHeight
-// keeping aspect, right-pads all crops in the batch to the same width,
+// with bilinear interpolation (ResizeBilinear) keeping aspect,
+// right-pads all crops in the batch to the same width,
 // normalizes (x/255 - 0.5) / 0.5, and returns [N,3,recHeight,W]. Boxes are
 // sorted top-to-bottom then left-to-right. Zero boxes is an error. The
 // returned box slice is the sorted, source-clamped box for each batch row
@@ -83,7 +84,7 @@ func CropResize(src imgpkg.Image, boxes []Box, recHeight int) (pipeline.Tensor, 
 		if err != nil {
 			return pipeline.Tensor{}, nil, fmt.Errorf("detection: crop box %d: %w", i, err)
 		}
-		resized, err := imgpkg.ResizeNearest(crop, w, recHeight)
+		resized, err := imgpkg.ResizeBilinear(crop, w, recHeight)
 		if err != nil {
 			return pipeline.Tensor{}, nil, fmt.Errorf("detection: resize crop %d: %w", i, err)
 		}

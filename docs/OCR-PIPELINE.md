@@ -29,15 +29,15 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
 ## What is implemented now (Phases 2–4 spike)
 
 - **Image input/preprocessing primitives** (`internal/image`): stdlib PNG/JPEG
-  decode to tightly packed RGB8, deterministic nearest-neighbor resize, CHW
-  float32 normalization in `[0,1]`, tensor adaptation. Generic preprocessing
+  decode to tightly packed RGB8, deterministic nearest-neighbor and bilinear
+  resize, CHW float32 normalization in `[0,1]`, tensor adaptation. Generic preprocessing
   only: no document detection or alignment.
 - **DB postprocess + crop/resize** (`internal/detection`, Phase 4 spike):
   `Boxes` thresholds the detector probability map, labels 8-connected
   components, unclips axis-aligned boxes and maps them to image space;
-  `CropResize` crops, resizes to height 48, pads and normalizes to
-  `[N,3,48,W]` (BGR channel order). Rotated boxes and bilinear resize in
-  crops are not implemented in the spike.
+  `CropResize` crops, resizes to height 48 with bilinear interpolation,
+  pads and normalizes to `[N,3,48,W]` (BGR channel order). Rotated boxes are
+  not implemented in the spike.
 - **CTC decode** (`internal/recognition`, Phase 4 spike): `CTCDecoder`
   turns rec output `[N,T,C]` into `parser.TextLine` values with blank/repeat
   collapse and mean confidence; the charset comes from the verified rec ONNX
