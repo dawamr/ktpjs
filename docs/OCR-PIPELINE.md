@@ -13,18 +13,18 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
 
 ## Stages
 
-| #   | Stage                                                                  | Package                                | Phase | Status                                                                                |
-| --- | ---------------------------------------------------------------------- | -------------------------------------- | ----- | ------------------------------------------------------------------------------------- |
-| 1   | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image`                       | 2     | implemented (primitives)                                                              |
-| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | crop + shallow deskew implemented; perspective alignment not yet implemented          |
-| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | spike implemented (DB postprocess + crop/resize; axis-aligned only)                   |
-| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | spike implemented (decodes rec ONNX output; probabilities, no softmax)                |
-| 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | implemented (text lines, plus structured rows for the layout path)                    |
-| 5b  | Row reconstruction (rows, label/value split, continuations)            | `internal/layout`                      | 4     | implemented (pure geometry; runs between decode and parse when `Layout` is on)        |
-| 6   | Validation (NIK structure, dates, region codes, numeric repair)        | `internal/validation`                  | 2–4   | implemented (structural)                                                              |
-| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | implemented; wired to real Go stages and the ORT runner in the Phase 4 spike          |
-| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | implemented (promise bridge + production entry; fake runner is legacy-shim only)      |
-| 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | spike implemented (ORT Web 1.26.0, WASM EP, numThreads=1; Node + HeadlessChrome only) |
+| #   | Stage                                                                  | Package                                | Phase | Status                                                                                                   |
+| --- | ---------------------------------------------------------------------- | -------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------- |
+| 1   | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image`                       | 2     | implemented (primitives)                                                                                 |
+| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | crop + shallow deskew implemented; perspective alignment not yet implemented                             |
+| 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | spike implemented (DB postprocess + crop/resize; axis-aligned bounds; opt-in quad crop for tilted lines) |
+| 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | spike implemented (decodes rec ONNX output; probabilities, no softmax)                                   |
+| 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | implemented (text lines, plus structured rows for the layout path)                                       |
+| 5b  | Row reconstruction (rows, label/value split, continuations)            | `internal/layout`                      | 4     | implemented (pure geometry; runs between decode and parse when `Layout` is on)                           |
+| 6   | Validation (NIK structure, dates, region codes, numeric repair)        | `internal/validation`                  | 2–4   | implemented (structural)                                                                                 |
+| 7   | Pipeline orchestration behind `Detector`/`Recognizer`                  | `internal/pipeline`                    | 3–4   | implemented; wired to real Go stages and the ORT runner in the Phase 4 spike                             |
+| 8   | WASM bridge (Promise return, worker lifecycle)                         | `cmd/wasm`                             | 3     | implemented (promise bridge + production entry; fake runner is legacy-shim only)                         |
+| 9   | ONNX Runtime Web integration                                           | adapter                                | 4     | spike implemented (ORT Web 1.26.0, WASM EP, numThreads=1; Node + HeadlessChrome only)                    |
 
 ## What is implemented now (Phases 2–4 spike)
 
@@ -36,8 +36,11 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
   `Boxes` thresholds the detector probability map, labels 8-connected
   components, unclips axis-aligned boxes and maps them to image space;
   `CropResize` crops, resizes to height 48 with bilinear interpolation,
-  pads and normalizes to `[N,3,48,W]` (BGR channel order). Rotated boxes are
-  not implemented in the spike.
+  pads and normalizes to `[N,3,48,W]` (BGR channel order). Optional quad
+  path (`DBDetector.UseQuads`, off by default): `BoxesQuads` fits a rotated
+  quad per component (bounds unchanged) and `CropResizeQuads` rectifies it
+  into a horizontal crop, so tilted lines reach the recognizer straight
+  while returned geometry stays axis-aligned.
 - **CTC decode** (`internal/recognition`, Phase 4 spike): `CTCDecoder`
   turns rec output `[N,T,C]` into `parser.TextLine` values with blank/repeat
   collapse and mean confidence; the charset comes from the verified rec ONNX
@@ -137,7 +140,8 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
 3. **Detection.** Text-box detection on the aligned card; postprocessing to
    line boxes. The Phase 4 spike uses the PP-OCRv6 small det model with
    `detection.DefaultDBParams()` (thresh 0.3, box thresh 0.5, unclip 1.6,
-   min size 3) and axis-aligned boxes only. KTP alignment is still not
+   min size 3) with axis-aligned line boxes by default (opt-in quad crop
+   straightens tilted lines without changing the returned boxes). KTP alignment is still not
    implemented; the detector runs on the input image as-is.
 4. **Recognition.** CTC decode per line. The recognizer charset restriction
    (46 KTP characters + blank, with a digit-confusion map) is a candidate

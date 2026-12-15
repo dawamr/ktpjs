@@ -4,7 +4,9 @@
 // recognized line crops. Only the neural forward pass leaves Go; this
 // package owns the surrounding pre/post-processing.
 //
-// Spike scope: axis-aligned boxes only. Rotated boxes are out of scope.
+// Spike scope: the default path is axis-aligned boxes. An opt-in rotated-quad
+// crop exists (see quad.go, dbquad.go, quadcrop.go); it shares this detection
+// pass and never changes the returned bounds.
 package detection
 
 import (
@@ -92,60 +94,7 @@ func Boxes(prob pipeline.Tensor, width, height int, p DBParams) ([]Box, error) {
 		x0, y0 int // in prob coords, inclusive
 		x1, y1 int // exclusive
 	}
-	visited := make([]uint8, ph*pw)
-	queue := make([]int, 0, 64)
-	var comps []comp
-	for start := range mask {
-		if mask[start] == 0 || visited[start] != 0 {
-			continue
-		}
-		visited[start] = 1
-		queue = queue[:0]
-		queue = append(queue, start)
-		c := comp{x0: pw, y0: ph}
-		for len(queue) > 0 {
-			idx := queue[len(queue)-1]
-			queue = queue[:len(queue)-1]
-			y, x := idx/pw, idx%pw
-			c.pixels++
-			c.sum += float64(prob.Data[idx])
-			if x < c.x0 {
-				c.x0 = x
-			}
-			if y < c.y0 {
-				c.y0 = y
-			}
-			if x+1 > c.x1 {
-				c.x1 = x + 1
-			}
-			if y+1 > c.y1 {
-				c.y1 = y + 1
-			}
-			for dy := -1; dy <= 1; dy++ {
-				for dx := -1; dx <= 1; dx++ {
-					if dy == 0 && dx == 0 {
-						continue
-					}
-					ny, nx := y+dy, x+dx
-					if ny < 0 || ny >= ph || nx < 0 || nx >= pw {
-						continue
-					}
-					n := ny*pw + nx
-					if mask[n] != 0 && visited[n] == 0 {
-						visited[n] = 1
-						queue = append(queue, n)
-					}
-				}
-			}
-		}
-		comps = append(comps, c)
-		if len(comps) >= p.MaxBoxes {
-			// Deterministic cap: components beyond MaxBoxes (in scan
-			// order) are dropped. Capping here bounds peak memory even
-			// on adversarial masks.
-			break
-		}
-	}
+	comps := labelComponents(prob, mask, ph, pw, p.MaxBoxes, false)
 
 	sx := float64(width) / float64(pw)
 	sy := float64(height) / float64(ph)
@@ -185,6 +134,81 @@ func Boxes(prob pipeline.Tensor, width, height int, p DBParams) ([]Box, error) {
 	}
 	sortBoxes(boxes)
 	return boxes, nil
+}
+
+// component is one 8-connected region of the thresholded probability mask, in
+// prob-map coordinates: inclusive min, exclusive max, plus pixel count, summed
+// probability and (when requested) the pixel indices it occupies.
+type component struct {
+	pixels int
+	sum    float64
+	x0, y0 int // inclusive
+	x1, y1 int // exclusive
+	idx    []int
+}
+
+// labelComponents labels the 8-connected regions of mask (1 = foreground) in
+// scan order, capped at maxBoxes regions. keepPixels stores each region's
+// pixel indices; without it memory stays O(1) beyond the mask itself (the cap
+// is what bounds peak memory on adversarial checkerboard masks).
+func labelComponents(prob pipeline.Tensor, mask []uint8, ph, pw, maxBoxes int, keepPixels bool) []component {
+	visited := make([]uint8, ph*pw)
+	queue := make([]int, 0, 64)
+	var comps []component
+	for start := range mask {
+		if mask[start] == 0 || visited[start] != 0 {
+			continue
+		}
+		visited[start] = 1
+		queue = queue[:0]
+		queue = append(queue, start)
+		c := component{x0: pw, y0: ph}
+		for len(queue) > 0 {
+			idx := queue[len(queue)-1]
+			queue = queue[:len(queue)-1]
+			y, x := idx/pw, idx%pw
+			c.pixels++
+			c.sum += float64(prob.Data[idx])
+			if keepPixels {
+				c.idx = append(c.idx, idx)
+			}
+			if x < c.x0 {
+				c.x0 = x
+			}
+			if y < c.y0 {
+				c.y0 = y
+			}
+			if x+1 > c.x1 {
+				c.x1 = x + 1
+			}
+			if y+1 > c.y1 {
+				c.y1 = y + 1
+			}
+			for dy := -1; dy <= 1; dy++ {
+				for dx := -1; dx <= 1; dx++ {
+					if dy == 0 && dx == 0 {
+						continue
+					}
+					ny, nx := y+dy, x+dx
+					if ny < 0 || ny >= ph || nx < 0 || nx >= pw {
+						continue
+					}
+					n := ny*pw + nx
+					if mask[n] != 0 && visited[n] == 0 {
+						visited[n] = 1
+						queue = append(queue, n)
+					}
+				}
+			}
+		}
+		comps = append(comps, c)
+		if len(comps) >= maxBoxes {
+			// Deterministic cap: components beyond maxBoxes (in scan order)
+			// are dropped, which bounds peak memory.
+			break
+		}
+	}
+	return comps
 }
 
 func clampInt(v, lo, hi int) int {

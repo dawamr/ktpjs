@@ -34,6 +34,12 @@ type DBDetector struct {
 	Forward   ForwardFunc
 	Params    DBParams
 	RecHeight int
+	// UseQuads switches crop preparation to the rotated-quad path: BoxesQuads
+	// fits a quad per component and CropResizeQuads rectifies it. Returned
+	// boxes are still the axis-aligned bounds, so detection geometry and the
+	// layout row reconstruction are unchanged; only the recognizer crop is
+	// straightened. Default false keeps the legacy axis-aligned crop.
+	UseQuads bool
 }
 
 // Detect runs the neural det forward, then Boxes, then CropResize. The input
@@ -83,6 +89,33 @@ func (d *DBDetector) Detect(ctx context.Context, in pipeline.Tensor) (pipeline.T
 	src, err := tensorToRGB8(in)
 	if err != nil {
 		return pipeline.Tensor{}, nil, err
+	}
+	if d.UseQuads {
+		// The canonical geometry is always Boxes (legacy axis-aligned bounds,
+		// already ordered). BoxesQuads re-uses it and adds the quad fit, so
+		// bounds and crop stay in lockstep by construction.
+		boxes, err := Boxes(prob, w, h, d.Params)
+		if err != nil {
+			return pipeline.Tensor{}, nil, err
+		}
+		quads, _, err := BoxesQuads(prob, w, h, d.Params)
+		if err != nil {
+			return pipeline.Tensor{}, nil, err
+		}
+		tsr, _, order, err := cropQuadsOrdered(src, quads, d.RecHeight)
+		if err != nil {
+			return pipeline.Tensor{}, nil, err
+		}
+		if len(order) != len(boxes) {
+			return pipeline.Tensor{}, nil, fmt.Errorf("detection: quad crop rows %d != detected boxes %d", len(order), len(boxes))
+		}
+		// Batch row i came from quad order[i]; hand back that quad's legacy
+		// box so row i <-> box i holds exactly as in the axial path.
+		out := make([]parser.Box, len(order))
+		for i, srcIdx := range order {
+			out[i] = parser.Box(boxes[srcIdx])
+		}
+		return tsr, out, nil
 	}
 	boxes, err := Boxes(prob, w, h, d.Params)
 	if err != nil {

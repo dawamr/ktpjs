@@ -86,6 +86,18 @@ func ktpInit(this js.Value, args []js.Value) interface{} {
 		if cs := cfg.Get("charset"); cs.Type() == js.TypeString {
 			charset = cs.String()
 		}
+		// quadCrop opts into the rotated-quad recognition crop (default off:
+		// the legacy axis-aligned crop stays the production default until the
+		// owner tunes it). deskew defaults on; the key exists so a measurement
+		// run can hold deskew constant while comparing crop paths.
+		quadCrop := false
+		if q := cfg.Get("quadCrop"); q.Type() == js.TypeBoolean {
+			quadCrop = q.Bool()
+		}
+		deskew := true
+		if d := cfg.Get("deskew"); d.Type() == js.TypeBoolean {
+			deskew = d.Bool()
+		}
 		labels := parseCharset(charset)
 		decoder, err := recognition.NewCTCDecoder(labels)
 		if err != nil {
@@ -108,15 +120,18 @@ func ktpInit(this js.Value, args []js.Value) interface{} {
 				},
 				Params:    detection.DefaultDBParams(),
 				RecHeight: 48,
+				UseQuads:  quadCrop,
 			},
 			Recognizer:   &jsRecognizer{fn: recognize, timeout: defaultRunnerTimeout},
 			Decoder:      decoder,
 			ModelVersion: modelVersion,
 			// Real runs use row reconstruction (Phase 4 layout path).
 			Layout: true,
+		}
+		if deskew {
 			// Shallow-skew deskew: one bounded rescan on a weakly-read,
 			// clearly leaning card. No perspective claim.
-			Deskewer: &detection.Deskewer{},
+			pipelineConfig.Deskewer = &detection.Deskewer{}
 		}
 		resolve.Invoke()
 	})

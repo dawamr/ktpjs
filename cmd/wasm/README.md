@@ -46,7 +46,11 @@ __ktpRecognize(pngOrJpegBytes: Uint8Array) -> Promise<string /* ktp.Result JSON 
   worker (`runnerSelection.ts`) when `config.models` is absent; when
   `models` is present, the ORT runner is selected with the rec ONNX
   `character` metadata as the charset (validated against the rec output
-  dim, space appended last when missing).
+  dim, space appended last when missing). Two optional init keys (absent
+  booleans keep defaults, so the legacy contract is unchanged): `quadCrop`
+  (default off) switches the detector's recognition crop to the opt-in
+  rotated-quad path, and `deskew` (default on) keeps or drops the
+  shallow-skew deskew rescan.
 
 - `__ktpRecognize` rejects only when the instance is not initialized or the
   call is abandoned by timeout (30 s); un-decodable input resolves with a
