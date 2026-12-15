@@ -137,6 +137,29 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
    untouched, and cancellation returns `CANCELLED`. This is a rotation
    primitive: it does not model perspective, and a photo taken at an angle
    still needs the (not yet implemented) homography stage.
+   **Corner detector (implemented, postprocessing only).** `internal/alignment`
+   postprocesses the DocAligner lcnet100 corner model (Apache-2.0, DocsaidLab;
+   ONNX forward via the JS ORT runner, not Go). `PreprocessCorners` letterboxes
+   an RGB8 frame to the model's `[1,3,256,256]` planar input with bilinear
+   resize and black padding; `CornerDetector.DetectFromHeatmaps` reads the four
+   `128x128` heatmaps in TL, TR, BR, BL order, takes each corner's peak, gates
+   it on a tunable confidence threshold, maps it back through the letterbox
+   geometry to source pixels, and validates a non-zero-area quad. Empty, NaN,
+   out-of-range, low-confidence, or degenerate output fails closed so the
+   pipeline keeps the current path with a warning rather than failing OCR;
+   results stay `unverified`, evidence is synthetic-only, and the homography
+   warp is a separate stage.
+   **Card warp (implemented, geometry only).** `alignment.WarpCard` maps four
+   card corners (TL, TR, BR, BL, source pixels) onto the corners of the
+   canonical `856x540` canvas through a projective homography solved with
+   partial-pivoting Gauss elimination, and samples the source bilinearly at
+   each destination pixel center with edge clamping. The quad is validated
+   before any allocation: duplicate, crossed, collinear or zero-area corners
+   and sliver quads are rejected, as is a homography whose projective
+   denominator is not positive on the canvas, and the output size is bounded
+   and budget-checked like the image primitives. Alignment failure returns an
+   error for the caller's fallback path, never an OCR failure; results stay
+   `unverified`, evidence is synthetic-only, and no accuracy claim is made.
 3. **Detection.** Text-box detection on the aligned card; postprocessing to
    line boxes. The Phase 4 spike uses the PP-OCRv6 small det model with
    `detection.DefaultDBParams()` (thresh 0.3, box thresh 0.5, unclip 1.6,
