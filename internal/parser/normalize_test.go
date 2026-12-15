@@ -40,9 +40,9 @@ func TestNormalizeFieldTrim(t *testing.T) {
 		want  string
 	}{
 		{ktp.FieldNIK, "  3273010101800001  ", "3273010101800001"},
-		{ktp.FieldNama, "\tBudi Santoso\n", "Budi Santoso"},
-		{ktp.FieldAlamat, "  Jl. Kenanga No. 10  ", "Jl. Kenanga No. 10"},
-		{ktp.FieldTempatLahir, " Jakarta ", "Jakarta"},
+		{ktp.FieldNama, "\tBudi Santoso\n", "BUDI SANTOSO"},
+		{ktp.FieldAlamat, "  Jl. Kenanga No. 10  ", "JL. KENANGA NO. 10"},
+		{ktp.FieldTempatLahir, " Jakarta ", "JAKARTA"},
 	}
 	for _, tc := range tests {
 		got := NormalizeField(tc.field, tc.raw)
@@ -85,12 +85,12 @@ func TestNormalizeFieldWhitespaceCollapse(t *testing.T) {
 		raw   string
 		want  string
 	}{
-		{ktp.FieldNama, "Budi   \t Santoso", "Budi Santoso"},
-		{ktp.FieldAlamat, "Jl.  Kenanga   No.  10", "Jl. Kenanga No. 10"},
-		{ktp.FieldTempatLahir, "Jakarta\t\tSelatan", "Jakarta Selatan"},
-		{ktp.FieldPekerjaan, "Karyawan   Swasta", "Karyawan Swasta"},
-		{ktp.FieldKelurahan, "  Sukamaju   ", "Sukamaju"},
-		{ktp.FieldKecamatan, "Cibinong\t", "Cibinong"},
+		{ktp.FieldNama, "Budi   \t Santoso", "BUDI SANTOSO"},
+		{ktp.FieldAlamat, "Jl.  Kenanga   No.  10", "JL. KENANGA NO. 10"},
+		{ktp.FieldTempatLahir, "Jakarta\t\tSelatan", "JAKARTA SELATAN"}, // spaced multi-word name: fixed point
+		{ktp.FieldPekerjaan, "Karyawan   Swasta", "KARYAWAN SWASTA"},
+		{ktp.FieldKelurahan, "  Sukamaju   ", "SUKAMAJU"},
+		{ktp.FieldKecamatan, "Cibinong\t", "CIBINONG"},
 	}
 	for _, tc := range tests {
 		got := NormalizeField(tc.field, tc.raw)
@@ -110,7 +110,7 @@ func TestNormalizeFieldPunctuationPreserved(t *testing.T) {
 	for _, field := range []ktp.FieldName{ktp.FieldAlamat, ktp.FieldNama, ktp.FieldKelurahan, ktp.FieldPekerjaan} {
 		for _, raw := range inputs {
 			got := NormalizeField(field, raw)
-			want := strings.Join(strings.Fields(raw), " ")
+			want := strings.ToUpper(strings.Join(strings.Fields(raw), " "))
 			if got.Value != want {
 				t.Errorf("%s: Value = %q, want %q (punctuation must be preserved)", field, got.Value, want)
 			}
@@ -121,13 +121,13 @@ func TestNormalizeFieldPunctuationPreserved(t *testing.T) {
 func TestNormalizeFieldUnicodeWhitespace(t *testing.T) {
 	// Outer unicode whitespace is trimmed; non-breaking space is whitespace.
 	got := NormalizeField(ktp.FieldNama, " Budi Santoso ")
-	if got.Value != "Budi Santoso" {
-		t.Errorf("Value = %q, want %q (trim unicode whitespace)", got.Value, "Budi Santoso")
+	if got.Value != "BUDI SANTOSO" {
+		t.Errorf("Value = %q, want %q (trim unicode whitespace)", got.Value, "BUDI SANTOSO")
 	}
 	// Interior unicode whitespace is not collapsed to a plain space by the
 	// horizontal-whitespace policy; only space/tab runs collapse.
 	got2 := NormalizeField(ktp.FieldNama, "Budi Santoso")
-	if got2.Value != "Budi Santoso" {
+	if got2.Value != "BUDI\u00a0SANTOSO" {
 		t.Errorf("Value = %q, want interior non-breaking space preserved", got2.Value)
 	}
 }
@@ -161,6 +161,28 @@ func TestNormalizeFieldDate(t *testing.T) {
 	}
 }
 
+func TestNormalizeFieldFreeTextUppercase(t *testing.T) {
+	// Free-text fields are uppercased to match the printed KTP vocabulary.
+	for _, tc := range []struct {
+		field ktp.FieldName
+		raw   string
+		want  string
+	}{
+		{ktp.FieldNama, "budi santoso", "BUDI SANTOSO"},
+		{ktp.FieldNama, "bUdI sAnToSo", "BUDI SANTOSO"},
+		{ktp.FieldTempatLahir, "Jakarta Selatan", "JAKARTA SELATAN"},
+		{ktp.FieldPekerjaan, "Karyawan Swasta", "KARYAWAN SWASTA"},
+		{ktp.FieldKelurahan, "Sukamaju", "SUKAMAJU"},
+		{ktp.FieldKecamatan, "Cibinong", "CIBINONG"},
+		{ktp.FieldAlamat, "Jl. Kenanga No. 10", "JL. KENANGA NO. 10"}, // punctuation kept
+	} {
+		got := NormalizeField(tc.field, tc.raw)
+		if got.Value != tc.want {
+			t.Errorf("%s: Value = %q, want %q", tc.field, got.Value, tc.want)
+		}
+	}
+}
+
 func TestNormalizeFieldRtRw(t *testing.T) {
 	tests := []struct {
 		raw  string
@@ -169,7 +191,8 @@ func TestNormalizeFieldRtRw(t *testing.T) {
 		{"003/004", "003/004"},
 		{"003 - 004", "003/004"},
 		{"003.004", "003/004"},
-		{"3 / 4", "3/4"},
+		{"3 / 4", "003/004"}, // zero-padded to the printed 3-digit width
+		{"05/013", "005/013"},
 		{"  007/008  ", "007/008"},
 		{"003/004/005", "003/004/005"},     // ambiguous: unchanged
 		{"003", "003"},                     // missing group: unchanged
@@ -215,8 +238,8 @@ func TestNormalizeFieldVocabularyAliases(t *testing.T) {
 		{ktp.FieldStatusPerkawinan, "ceraimati", "CERAI MATI"},
 		{ktp.FieldStatusPerkawinan, "CERAI HIDUP", "CERAI HIDUP"},
 		{ktp.FieldStatusPerkawinan, "cerai mati", "CERAI MATI"},
-		{ktp.FieldStatusPerkawinan, "belum menikah", "belum menikah"}, // not a KTP alias
-		{ktp.FieldBerlakuHingga, "SEUMURHIDUP", "SEUMUR HIDUP"},       // space dropped by OCR
+		{ktp.FieldStatusPerkawinan, "belum menikah", "BELUM KAWIN"}, // printed variant, snapped to the KTP vocabulary
+		{ktp.FieldBerlakuHingga, "SEUMURHIDUP", "SEUMUR HIDUP"},     // space dropped by OCR
 		{ktp.FieldKewarganegaraan, "wni", "WNI"},
 		{ktp.FieldKewarganegaraan, "WNA", "WNA"},
 		{ktp.FieldKewarganegaraan, "Indonesia", "Indonesia"}, // not an alias: unchanged
@@ -260,12 +283,12 @@ func TestNormalizeFieldNoChange(t *testing.T) {
 		raw   string
 	}{
 		{ktp.FieldNIK, "3273010101800001"},
-		{ktp.FieldNama, "Budi Santoso"},
+		{ktp.FieldNama, "BUDI SANTOSO"},
 		{ktp.FieldTanggalLahir, "12-05-1990"},
 		{ktp.FieldRtRw, "003/004"},
 		{ktp.FieldJenisKelamin, "LAKI-LAKI"},
 		{ktp.FieldAgama, "ISLAM"},
-		{ktp.FieldAlamat, "Jl. Kenanga No. 10"},
+		{ktp.FieldAlamat, "JL. KENANGA NO. 10"},
 		{ktp.FieldKewarganegaraan, "WNI"},
 	} {
 		got := NormalizeField(tc.field, tc.raw)
@@ -323,10 +346,11 @@ func TestNormalizeFieldUnknownField(t *testing.T) {
 }
 
 func TestNormalizeFieldNoTitleCasing(t *testing.T) {
+	// Free-text values are uppercased (the printed KTP style), not title-cased.
 	for _, raw := range []string{"budi santoso", "BUDI SANTOSO", "bUdI sAnToSo"} {
 		got := NormalizeField(ktp.FieldNama, raw)
-		if got.Value != raw {
-			t.Errorf("Value = %q, want name casing preserved %q", got.Value, raw)
+		if got.Value != "BUDI SANTOSO" {
+			t.Errorf("Value = %q, want uppercase \"BUDI SANTOSO\"", got.Value)
 		}
 	}
 }

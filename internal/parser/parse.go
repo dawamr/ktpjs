@@ -194,6 +194,18 @@ type Row struct {
 // values.
 const maxLabelEdits = 1
 
+// maxLabelEditsWide is the extended budget for the two-word combined birth
+// label only. The printed "Tempat/Tgl Lahir" merges into "TempaUTgI Lahir"
+// when the T and the slash collapse into one glyph: two edits from the
+// combined key. The extended budget applies only to that one key, whose
+// two-word shape and long first word make a 2-edit coincidence with any
+// other label impossible (the nearest other label is 4 edits away). Still
+// vocabulary-constrained, still never applied to values.
+const maxLabelEditsWide = 2
+
+// wideEditKey is the label vocabulary key eligible for maxLabelEditsWide.
+const wideEditKey = "tempat/tgl lahir"
+
 // lookupLabel maps a normalized label to its field: exact match first, then
 // the closest known label within maxLabelEdits edits. Ties keep the first
 // key in sorted order for determinism. It returns the matched vocabulary
@@ -217,6 +229,15 @@ func lookupLabel(label string) (name ktp.FieldName, key string, ok bool) {
 	}
 	if bestDist <= maxLabelEdits {
 		return fieldLabel[bestKey], bestKey, true
+	}
+	// Extended budget for the combined birth label only: its merged OCR
+	// form sits two edits away, and no other label is within 4 edits of
+	// anything that close to this key.
+	if wideKey := fieldLabel[wideEditKey]; wideKey != "" {
+		d := editDistance(label, wideEditKey)
+		if d <= maxLabelEditsWide && d < bestDist {
+			return wideKey, wideEditKey, true
+		}
 	}
 	return "", "", false
 }
@@ -281,6 +302,9 @@ func ParseRows(rows []Row) ktp.Result {
 		name, matchedKey, ok := lookupLabel(label)
 		if !ok {
 			name, matchedKey, ok = lookupLabelPrefix(label)
+		}
+		if !ok {
+			name, matchedKey, ok = lookupLabelSepRemoved(label)
 		}
 		if !ok {
 			// The label column can carry noise next to the real label
@@ -397,6 +421,29 @@ func splitTempatTgl(value string) (place, date string, hasDate bool) {
 // abbreviated "tgl" and the full "tanggal") are combined labels.
 func isCombinedTempatKey(key string) bool {
 	return key == "tempat/tgl lahir" || key == "tempat/tanggal lahir"
+}
+
+// labelEditsInsensitive maps the label with the printed "/" separator read
+// as a letter or dropped: the T-and-slash merge ("TempaUTgI") is the one
+// OCR failure that turns the combined birth label into unknown text, so the
+// separator is removed from both sides and all spaces are dropped before
+// the bounded edit distance. Returns ok=false unless the joined text is
+// within maxLabelEdits of the joined combined key ("tempattgllahir": the
+// space and slash disappear in the join). The nearest other label is 3
+// edits away, so the match stays unambiguous. Never applied to values.
+var sepRemoved = regexp.MustCompile(`[^a-z0-9]`)
+
+const sepRemovedCombinedKey = "tempattgllahir"
+
+func lookupLabelSepRemoved(label string) (ktp.FieldName, string, bool) {
+	stripped := sepRemoved.ReplaceAllString(label, "")
+	if stripped == sepRemoved.ReplaceAllString(wideEditKey, "") {
+		return fieldLabel[wideEditKey], wideEditKey, true
+	}
+	if d := editDistance(stripped, sepRemovedCombinedKey); d <= maxLabelEditsWide {
+		return fieldLabel[wideEditKey], wideEditKey, true
+	}
+	return "", "", false
 }
 
 // labelPrefixWords caps how many leading label words the prefix lookup

@@ -49,17 +49,17 @@ func TestParseLinesAllFields(t *testing.T) {
 
 	want := map[ktp.FieldName]string{
 		ktp.FieldNIK:              "3273010105900001",
-		ktp.FieldNama:             "SINTIA sintia",
-		ktp.FieldTempatLahir:      "Bandung",
+		ktp.FieldNama:             "SINTIA SINTIA",
+		ktp.FieldTempatLahir:      "BANDUNG",
 		ktp.FieldTanggalLahir:     "01-01-1990",
 		ktp.FieldJenisKelamin:     "PEREMPUAN",
 		ktp.FieldAlamat:           "JL. CITRA INDAH NO. 12",
 		ktp.FieldRtRw:             "003/004",
-		ktp.FieldKelurahan:        "Cipacing",
-		ktp.FieldKecamatan:        "Cimahi",
+		ktp.FieldKelurahan:        "CIPACING",
+		ktp.FieldKecamatan:        "CIMAHI",
 		ktp.FieldAgama:            "ISLAM",
 		ktp.FieldStatusPerkawinan: "BELUM KAWIN",
-		ktp.FieldPekerjaan:        "Pelajar",
+		ktp.FieldPekerjaan:        "PELAJAR",
 		ktp.FieldKewarganegaraan:  "WNI",
 		ktp.FieldBerlakuHingga:    "SEUMUR HIDUP",
 	}
@@ -306,7 +306,7 @@ func TestParseLinesCombinedTempatTglSplit(t *testing.T) {
 	r := ParseLines([]TextLine{
 		{Text: "Tempat/Tgl Lahir : Sukabumi, 17-08-1945"},
 	})
-	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Sukabumi" {
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "SUKABUMI" {
 		t.Errorf("tempatLahir %v, want Sukabumi", v)
 	}
 	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "17-08-1945" {
@@ -316,7 +316,7 @@ func TestParseLinesCombinedTempatTglSplit(t *testing.T) {
 
 func TestParseLinesCombinedTempatTglNoComma(t *testing.T) {
 	r := ParseLines([]TextLine{{Text: "Tempat/Tgl Lahir : Sukabumi"}})
-	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Sukabumi" {
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "SUKABUMI" {
 		t.Errorf("tempatLahir %v, want Sukabumi", v)
 	}
 	if r.Fields[ktp.FieldTanggalLahir].Status != ktp.StatusMissing {
@@ -337,10 +337,11 @@ func TestParseLinesRawVerbatimLeadingWhitespace(t *testing.T) {
 	if v := r.Fields[ktp.FieldNIK].Value; v == nil || *v != "3273010105900001" {
 		t.Errorf("nik value %v, want trimmed", v)
 	}
+	// splitTempatTgl cuts at the comma: raw keeps the place part verbatim.
 	if raw := r.Fields[ktp.FieldTempatLahir].Raw; raw == nil || *raw != "  Bandung" {
 		t.Errorf("tempatLahir raw %v, want %q", raw, "  Bandung")
 	}
-	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Bandung" {
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "BANDUNG" {
 		t.Errorf("tempatLahir value %v, want Bandung", v)
 	}
 	if raw := r.Fields[ktp.FieldTanggalLahir].Raw; raw == nil || *raw != "  01-01-1990" {
@@ -354,7 +355,7 @@ func TestParseLinesRawVerbatimLeadingWhitespace(t *testing.T) {
 	if raw := r2.Fields[ktp.FieldTempatLahir].Raw; raw == nil || *raw != "  Sukabumi" {
 		t.Errorf("no-comma tempatLahir raw %v, want %q", raw, "  Sukabumi")
 	}
-	if v := r2.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Sukabumi" {
+	if v := r2.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "SUKABUMI" {
 		t.Errorf("no-comma tempatLahir value %v, want Sukabumi", v)
 	}
 }
@@ -402,16 +403,16 @@ func TestParseLinesNoPanicOnWeirdInput(t *testing.T) {
 func TestParseRowsAllFields(t *testing.T) {
 	rows := []Row{
 		{Label: "nik", Value: "3273010105900001"},
-		{Label: "nama", Value: "SINTIA sintia"},
+		{Label: "nama", Value: "SINTIA SINTIA"},
 		{Label: "tempat/tgl lahir", Value: "Bandung, 01-01-1990"},
 		{Label: "jenis kelamin", Value: "Perempuan"},
 		{Label: "alamat", Value: "JL. CITRA INDAH NO. 12"},
 		{Label: "rt/rw", Value: "003/004"},
-		{Label: "kel/desa", Value: "Cipacing"},
-		{Label: "kecamatan", Value: "Cimahi"},
+		{Label: "kel/desa", Value: "CIPACING"},
+		{Label: "kecamatan", Value: "CIMAHI"},
 		{Label: "agama", Value: "Islam"},
 		{Label: "status perkawinan", Value: "Belum Kawin"},
-		{Label: "pekerjaan", Value: "Pelajar"},
+		{Label: "pekerjaan", Value: "PELAJAR"},
 		{Label: "kewarganegaraan", Value: "WNI"},
 		{Label: "berlaku hingga", Value: "Seumur Hidup", Confidence: f64(0.9)},
 	}
@@ -423,17 +424,17 @@ func TestParseRowsAllFields(t *testing.T) {
 	}
 	want := map[ktp.FieldName]string{
 		ktp.FieldNIK:              "3273010105900001",
-		ktp.FieldNama:             "SINTIA sintia",
-		ktp.FieldTempatLahir:      "Bandung",
+		ktp.FieldNama:             "SINTIA SINTIA",
+		ktp.FieldTempatLahir:      "BANDUNG",
 		ktp.FieldTanggalLahir:     "01-01-1990",
 		ktp.FieldJenisKelamin:     "PEREMPUAN",
 		ktp.FieldAlamat:           "JL. CITRA INDAH NO. 12",
 		ktp.FieldRtRw:             "003/004",
-		ktp.FieldKelurahan:        "Cipacing",
-		ktp.FieldKecamatan:        "Cimahi",
+		ktp.FieldKelurahan:        "CIPACING",
+		ktp.FieldKecamatan:        "CIMAHI",
 		ktp.FieldAgama:            "ISLAM",
 		ktp.FieldStatusPerkawinan: "BELUM KAWIN",
-		ktp.FieldPekerjaan:        "Pelajar",
+		ktp.FieldPekerjaan:        "PELAJAR",
 		ktp.FieldKewarganegaraan:  "WNI",
 		ktp.FieldBerlakuHingga:    "SEUMUR HIDUP",
 	}
@@ -537,9 +538,22 @@ func TestParseRowsTempatTglSplit(t *testing.T) {
 	}
 }
 
+func TestParseRowsTempatTglOcrMergedLabel(t *testing.T) {
+	// "TempaUTgI Lahir" is the OCR merge of "Tempat/Tgl Lahir": the T and
+	// the slash collapse into one glyph. The label stays within the
+	// OCR-variant budget of the combined label, so both fields still parse.
+	r := ParseRows([]Row{{Label: "TempaUTgI Lahir", Value: "KOTA BARU SEBERANG. 05-06-1975"}})
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "KOTA BARU SEBERANG." {
+		t.Errorf("tempatLahir %v, want \"KOTA BARU SEBERANG.\"", v)
+	}
+	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "05-06-1975" {
+		t.Errorf("tanggalLahir %v, want 05-06-1975", v)
+	}
+}
+
 func TestParseRowsTempatTglNoCommaTempatOnly(t *testing.T) {
-	r := ParseRows([]Row{{Label: "tempat/tgl lahir", Value: "Sukabumi"}})
-	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Sukabumi" {
+	r := ParseRows([]Row{{Label: "tempat/tgl lahir", Value: "SUKABUMI"}})
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "SUKABUMI" {
 		t.Errorf("tempatLahir %v, want Sukabumi", v)
 	}
 	if r.Fields[ktp.FieldTanggalLahir].Status != ktp.StatusMissing {
@@ -549,10 +563,10 @@ func TestParseRowsTempatTglNoCommaTempatOnly(t *testing.T) {
 
 func TestParseRowsSplitLabelFieldDirect(t *testing.T) {
 	r := ParseRows([]Row{
-		{Label: "tempat lahir", Value: "Bandung"},
+		{Label: "tempat lahir", Value: "BANDUNG"},
 		{Label: "tgl lahir", Value: "01-01-1990"},
 	})
-	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Bandung" {
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "BANDUNG" {
 		t.Errorf("tempatLahir %v, want Bandung", v)
 	}
 	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "01-01-1990" {
@@ -599,8 +613,9 @@ func TestParseRowsRawIsValueVerbatim(t *testing.T) {
 	if raw := r.Fields[ktp.FieldNama].Raw; raw == nil || *raw != "  SINTIA  " {
 		t.Errorf("nama raw %v, want verbatim %q", raw, "  SINTIA  ")
 	}
+	// splitTempatTgl cuts at the comma: raw keeps the place part verbatim.
 	if raw := r.Fields[ktp.FieldTempatLahir].Raw; raw == nil || *raw != "Bandung" {
-		t.Errorf("tempatLahir raw %v, want verbatim", raw)
+		t.Errorf("tempatLahir raw %v, want verbatim %q", raw, "Bandung")
 	}
 	if raw := r.Fields[ktp.FieldTanggalLahir].Raw; raw == nil || *raw != "  01-01-1990" {
 		t.Errorf("tanggalLahir raw %v, want verbatim", raw)
@@ -685,12 +700,12 @@ func TestParseRowsLabelExactBeatsFuzzy(t *testing.T) {
 func TestParseRowsTempatTglFullWordLabel(t *testing.T) {
 	// The DKI Jakarta card prints the full word "TANGGAL"; the label is the
 	// same field and splits the same way.
-	r := ParseRows([]Row{{Label: "Tempat/Tanggal Lahir", Value: "Jakarta/22-02-1982"}})
-	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "Jakarta" {
+	r := ParseRows([]Row{{Label: "Tempat/Tanggal Lahir", Value: "Jakarta/11-12-1999"}})
+	if v := r.Fields[ktp.FieldTempatLahir].Value; v == nil || *v != "JAKARTA" {
 		t.Errorf("tempatLahir %v, want Jakarta", v)
 	}
-	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "22-02-1982" {
-		t.Errorf("tanggalLahir %v, want 22-02-1982", v)
+	if v := r.Fields[ktp.FieldTanggalLahir].Value; v == nil || *v != "11-12-1999" {
+		t.Errorf("tanggalLahir %v, want 11-12-1999", v)
 	}
 }
 

@@ -10,6 +10,7 @@ package validation
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -30,6 +31,10 @@ import (
 //     confusion characters map to a valid DD-MM-YYYY date is cleaned; free
 //     text ("SEUMUR HIDUP") and already-valid dates are untouched. Date
 //     cleanup changes no status and emits no warning.
+//   - tempatLahir: when the tanggalLahir field is missing and the place
+//     value ends with a trailing date token, the token moves to
+//     tanggalLahir (a combined label the layout merged into one value;
+//     repair only separates, never edits letters). Place status stays ok.
 //
 // Callers run AddNIKConsistencyWarnings afterwards so the consistency check
 // sees the repaired values.
@@ -38,6 +43,7 @@ func RepairNumericFields(fields map[ktp.FieldName]ktp.FieldResult) []ktp.Warning
 	appended = append(appended, repairNIKField(fields)...)
 	appended = append(appended, repairDateField(fields, ktp.FieldTanggalLahir)...)
 	appended = append(appended, repairDateField(fields, ktp.FieldBerlakuHingga)...)
+	repairTempatTglField(fields)
 	return appended
 }
 
@@ -171,3 +177,55 @@ func isValidDateText(s string) bool {
 	}
 	return isRealDate(year, month, day)
 }
+
+// trailingDateToken matches a DD-MM-YYYY (or a single-digit day/month form)
+// date at the end of a value, after any separator.
+var trailingDateToken = regexp.MustCompile(`[\s./]*\b(\d{1,2})[-./ ](\d{1,2})[-./ ](\d{4})\s*$`)
+
+// repairTempatTglField splits a place value that swallowed the birth date
+// (the layout merged the combined Tempat/Tgl Lahir label into one value):
+// when the place field is ok, the tanggalLahir field is missing, and the
+// place value ends with a trailing valid date, the date moves to
+// tanggalLahir with status ok. The place keeps its remaining text and ok
+// status. Letters are never edited: repair only separates.
+func repairTempatTglField(fields map[ktp.FieldName]ktp.FieldResult) {
+	dl, ok := fields[ktp.FieldTanggalLahir]
+	if ok && dl.Status != ktp.StatusMissing {
+		return
+	}
+	tl, ok := fields[ktp.FieldTempatLahir]
+	if !ok || tl.Status != ktp.StatusOK {
+		return
+	}
+	text := valueOrRaw(tl)
+	if text == "" {
+		return
+	}
+	m := trailingDateToken.FindStringSubmatch(text)
+	if m == nil {
+		return
+	}
+	day, err1 := strconv.Atoi(m[1])
+	month, err2 := strconv.Atoi(m[2])
+	year, err3 := strconv.Atoi(m[3])
+	if err1 != nil || err2 != nil || err3 != nil || !isRealDate(year, month, day) {
+		return
+	}
+	place := strings.TrimRight(text[:len(text)-len(m[0])], " .,:;/-")
+	if place == "" {
+		return
+	}
+	date := fmt.Sprintf("%02d-%02d-%04d", day, month, year)
+	tl.Value = &place
+	tl.Raw = strPtr2(place)
+	fields[ktp.FieldTempatLahir] = tl
+	dl.Value = &date
+	dl.Raw = strPtr2(date)
+	dl.Status = ktp.StatusOK
+	if dl.Warnings == nil {
+		dl.Warnings = []ktp.Warning{}
+	}
+	fields[ktp.FieldTanggalLahir] = dl
+}
+
+func strPtr2(s string) *string { return &s }
