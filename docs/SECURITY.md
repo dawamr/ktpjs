@@ -47,6 +47,37 @@ the same worker, wrapped as a small TS `InferenceRunner`. Without `models`
 it falls back to the explicit legacy fake shim (no models, no network),
 kept only for legacy tests and to be removed before promotion.
 
+## ORT Web asset integrity (residual risk, 2026-12-16 audit)
+
+The integrity scope covers `ktp-core.wasm` (wasmLoader), the det/rec/corner
+ONNX files (modelLoader) and nothing else. Three JS/WASM assets loaded by the
+worker are fetched or imported WITHOUT a hash check:
+
+1. `wasm_exec.js`: imported dynamically by `worker.ts` before the WASM
+   integrity check (documented above). It defines `globalThis.Go` and runs
+   the Go instance, so a tampered copy has full control of the core.
+2. `ort-wasm-simd-threaded.mjs` (and its `.wasm` sibling): ONNX Runtime Web
+   fetches these itself from `env.wasm.wasmPaths` (`ortRunner.ts`); the SDK
+   never sees the bytes, so `modelLoader`/`wasmLoader` cannot hash them. The
+   manifest lists the file names (`ort.files`) but no hashes.
+3. `ort.env.wasm.wasmPaths` itself is app config, same trust level as
+   `base`/`modelPath` (not attacker-controlled).
+
+Attack prerequisite: control of the origin serving these assets (the app's
+own host or the configured CDN). Same prerequisite as the existing
+`wasm_exec.js` residual risk (threat 1). A hijacked origin can also rewrite
+the HTML page, so per-asset hashing is defense in depth, not a boundary.
+
+Proposed fix (not implemented, needs an API decision): add optional
+`ortIntegrity: { mjsSha256, wasmSha256 }` (or an `ort.files[].sha256`
+manifest extension), pre-fetch and verify the `.wasm` the same way as
+`ktp-core.wasm`, and verify the `.mjs` bytes before the dynamic import by
+replacing the plain `import(url)` with a verified-blob module
+(`import(URL.createObjectURL(new Blob([bytes], {type:'text/javascript'})))`,
+module workers allow this) or by fetching + `import('data:text/javascript;base64,...')`
+for the glue. Requires T1's asset-list work as a base; do not ship a partial
+hash list that gives false assurance.
+
 ## Model integrity
 
 `models/manifest.json` records id, kind, version, https URL, filename,

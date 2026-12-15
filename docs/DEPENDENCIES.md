@@ -4,6 +4,13 @@ Every dependency carries a one-line justification, per the plan's Global
 Constraints. All versions are exact-pinned (`^`/`~`/`latest` are banned and
 enforced by `scripts/check-pins.mjs`, Task 7).
 
+## Go toolchain
+
+| Component                          | Version | Justification                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Go (stdlib only, zero go.mod deps) | 1.27.5  | Standard compiler, `GOOS=js GOARCH=wasm`; pinned by `go.mod` (`go 1.27.5`, resolved by CI `setup-go` via `go-version-file`) and brew `go@1.27` locally. Bumped 2026-12-16 from 1.25.1: govulncheck on 1.25.1 found stdlib vulns; on 1.27.5: 0 findings. Note: `cmd/wasm/spike` (test-only probe) does not compile under 1.27 (stale `pipeline.Detector` signature, pre-existing); production `cmd/wasm` builds and vets clean under `GOOS=js GOARCH=wasm`. |
+| govulncheck                        | 1.11.0  | Supply-chain scanner (`make audit`, CI weekly); installed by `scripts/install-tools.sh` from the pinned module version.                                                                                                                                                                                                                                                                                                                                    |
+
 ## Root
 
 | Package        | Version | Justification                                                                                                                                                                  |
