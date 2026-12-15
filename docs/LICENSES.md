@@ -87,9 +87,10 @@ _None (no third-party Go modules)._
 
 ## Models (manifest)
 
-| Model              | Version                        | License    | Source                                                                                                      |
-| ------------------ | ------------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| pp-ocrv6-det-small | rapidocr-v3.10.0-ppocrv6-small | Apache-2.0 | https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx |
-| pp-ocrv6-rec-small | rapidocr-v3.10.0-ppocrv6-small | Apache-2.0 | https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx |
+| Model                       | Version                        | License    | Source                                                                                                      |
+| --------------------------- | ------------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| pp-ocrv6-det-small          | rapidocr-v3.10.0-ppocrv6-small | Apache-2.0 | https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx |
+| pp-ocrv6-rec-small          | rapidocr-v3.10.0-ppocrv6-small | Apache-2.0 | https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx |
+| docaligner-lcnet100-corners | docaligner-1.1.1               | Apache-2.0 | https://github.com/DocsaidLab/DocAligner/releases/download/1.1.1/lcnet100_h_e_bifpn_256_fp32.onnx           |
 
 License detection is best-effort; consult each project for authoritative terms.

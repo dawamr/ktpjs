@@ -58,3 +58,15 @@ pending the spike review; no other changes to the runtime dependency set.
 `packages/models` ships the two ORT assets the browser E2E proves are loaded
 (`ort-wasm-simd-threaded.jsep.mjs`/`.wasm`); the other glue variants stay in
 the npm package and are not copied.
+
+## DocAligner lcnet100 corner weights (Task 7, tilted-photo alignment)
+
+The official DocsaidLab lcnet100 fp32 ONNX release 1.1.1
+(`lcnet100_h_e_bifpn_256_fp32.onnx`, 4,767,987 bytes) is the corner-detection
+model. It is not an npm dependency: the weights are fetched at `prepack` from
+the pinned GitHub release URL and SHA-256-verified
+(`f4117b786e3a18470f3865c93f3c2bd69d9b998edd60f385574a5c665e79594e`), the
+same fail-closed path as the PP-OCRv6 weights. Attribution: Apache-2.0,
+`packages/models/NOTICE.md` + `THIRD-PARTY-NOTICES`; the MIDV training-data
+license risk and the unconfirmed watermark status stay open (owner sign-off
+required before `ktp-go-models` publishes; see `docs/OPEN-DECISIONS.md`).

@@ -22,7 +22,9 @@
     "dist",
     "assets",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE.md",
+    "THIRD-PARTY-NOTICES"
   ],
   "sideEffects": false,
   "engines": {

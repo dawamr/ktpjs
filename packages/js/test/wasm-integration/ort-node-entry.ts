@@ -8,5 +8,16 @@ export { InferenceSession } from 'onnxruntime-web';
 export type { ModelSpec } from '../../src/modelLoader';
 export { loadModel } from '../../src/modelLoader';
 export { extractCharset } from '../../src/onnxMetadata';
-export type { InferenceRunner, OrtRunnerOptions, RunnerPayload } from '../../src/ortRunner';
-export { createOrtRunner } from '../../src/ortRunner';
+export type {
+  CornerRunner,
+  CornerRunnerOptions,
+  InferenceRunner,
+  OrtRunnerOptions,
+  RunnerPayload,
+} from '../../src/ortRunner';
+export {
+  CORNER_INPUT_DIMS,
+  CORNER_OUTPUT_DIMS,
+  createCornerRunner,
+  createOrtRunner,
+} from '../../src/ortRunner';

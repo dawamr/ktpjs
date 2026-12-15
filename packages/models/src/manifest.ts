@@ -13,6 +13,10 @@ export interface ModelAsset {
   file: string;
   sha256: string;
   sizeBytes: number;
+  /** Optional provenance record (source, license URL, watermark, data notes). */
+  provenance?: {
+    [key: string]: string;
+  };
 }
 /** Everything the zero-config path needs to fetch and verify the assets. */
 export interface ModelsManifest {
@@ -34,5 +38,6 @@ export const MODELS_MANIFEST: ModelsManifest = {
   models: [
   { id: 'pp-ocrv6-det-small', kind: 'detection', file: 'PP-OCRv6_det_small.onnx', sha256: '090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f', sizeBytes: 9929594 },
   { id: 'pp-ocrv6-rec-small', kind: 'recognition', file: 'PP-OCRv6_rec_small.onnx', sha256: '6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884', sizeBytes: 21234383 },
+  { id: 'docaligner-lcnet100-corners', kind: 'detection', file: 'lcnet100_h_e_bifpn_256_fp32.onnx', sha256: 'f4117b786e3a18470f3865c93f3c2bd69d9b998edd60f385574a5c665e79594e', sizeBytes: 4767987, provenance: {"source":"https://github.com/DocsaidLab/DocAligner (release 1.1.1)","licenseUrl":"https://docsaid.org/en/licensing","licenseNote":"Official fp32 weights, Apache-2.0 per docsaid.org/en/licensing; redistribution permitted with license text and NOTICE.","watermark":"belum dikonfirmasi pemilik","trainingData":"Campuran termasuk MIDV-500/2019/2020 (riset, lisensi belum terverifikasi); SmartDoc 2015 CC BY 4.0; CORD v0 CC BY 4.0; sintetis.","trainingDataLicense":"MIDV: risiko lisensi belum disign-off. DOCSAID tidak mengklaim hak atas dataset; sign-off pemilik wajib sebelum ktp-go-models terbit.","notice":"Lihat NOTICE dan THIRD-PARTY-NOTICES di packages/models/. Tidak ada kode ktp-kit yang disalin."} },
   ],
 };

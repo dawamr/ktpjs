@@ -23,7 +23,7 @@ default, so an unapproved repo never publishes weights; when locked the job
 logs the skip and exits 0 so `ktp-go` publishing is unaffected. Flipping the
 variable is the explicit owner sign-off action for this decision.
 
-**Package-name scope (decision 5, 2026-12-14):** `ktp-go-models` is an
+**Package scope (decision 5, 2026-12-14):** `ktp-go-models` is an
 unscoped npm name (free as of 2026-12-14). Its first publish creates the
 name; the npm Trusted Publisher entry (GitHub `dawamr/ktpjs`, workflow
 `release.yml`) must be configured on npm afterwards by the owner. That
@@ -61,3 +61,24 @@ benchmark, license sign-off, Safari/Firefox, threaded ORT.
 ## Additional repository issue
 
 - **`models/wilayah/wilayah.csv` provenance and license** — **resolved for use** (2026-12-10). The owner confirmed the file is their own data and approved both its use for NIK region checks and committing it. Source is retained unchanged as a tracked dataset; the compact generated table lives in `internal/validation/wilayah_data.go`. Upstream provenance and license details beyond owner approval are still unknown and are not asserted anywhere.
+
+## Corner model provenance (Task 7, tilted-photo alignment, 2026-12-15)
+
+The owner revised the corner-model decision to **DocAligner lcnet100 fp32**
+(official DocsaidLab weights, Apache-2.0). The manifest entry
+`docaligner-lcnet100-corners` records the source URL, SHA-256
+(`f4117b78...e79594e`, 4,767,987 bytes) and a `provenance` block. Two
+items stay **open** and are **not** signed off:
+
+- **Watermark status: belum dikonfirmasi pemilik** (owner has not
+  confirmed the weights are watermark-free).
+- **Training-data license risk: MIDV belum disign-off.** The weights were
+  trained on a mixed corpus that includes MIDV-500/2019/2020 (research
+  datasets, exact licenses unverified). DOCSAID states it cannot grant
+  rights over third-party datasets.
+
+These are tracked in `models/manifest.json` (`provenance.watermark`,
+`provenance.trainingDataLicense`) and in `packages/models/NOTICE.md`. The
+`publish-models` release lock (above) stays in force: `ktp-go-models` must
+not publish until these are resolved by the owner. No int8 `corners.onnx`
+from ktp-kit is used and no ktp-kit code is copied.

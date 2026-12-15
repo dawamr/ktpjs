@@ -22,10 +22,11 @@ describe('MODELS_MANIFEST', () => {
     expect(MODELS_MANIFEST.base).toBe('/ktp-go/');
   });
 
-  it('contains both manifest entries with 64-hex sha256 and positive sizes matching models/manifest.json', () => {
+  it('contains all manifest entries with 64-hex sha256 and positive sizes matching models/manifest.json', () => {
     expect(MODELS_MANIFEST.models.map((m) => m.id)).toEqual([
       'pp-ocrv6-det-small',
       'pp-ocrv6-rec-small',
+      'docaligner-lcnet100-corners',
     ]);
     for (const entry of MODELS_MANIFEST.models) {
       expect(entry.sha256).toMatch(HEX64);
@@ -58,6 +59,33 @@ describe('resolveAssetPath', () => {
     const rec = MODELS_MANIFEST.models.find((m) => m.kind === 'recognition');
     if (!rec) throw new Error('recognition entry missing');
     expect(resolveAssetPath(rec)).toBe('/ktp-go/recognition/PP-OCRv6_rec_small.onnx');
+  });
+
+  it('returns the corner model path under the default base', () => {
+    const corner = MODELS_MANIFEST.models.find((m) => m.id === 'docaligner-lcnet100-corners');
+    if (!corner) throw new Error('corner entry missing');
+    expect(resolveAssetPath(corner)).toBe('/ktp-go/detection/lcnet100_h_e_bifpn_256_fp32.onnx');
+  });
+});
+
+describe('corner model provenance (Task 7, tilted-photo alignment)', () => {
+  const corner = MODELS_MANIFEST.models.find((m) => m.id === 'docaligner-lcnet100-corners');
+
+  it('pins the official fp32 weights', () => {
+    expect(corner?.sha256).toBe('f4117b786e3a18470f3865c93f3c2bd69d9b998edd60f385574a5c665e79594e');
+    expect(corner?.sizeBytes).toBe(4767987);
+  });
+
+  it('carries the unconfirmed watermark (never a sign-off claim)', () => {
+    expect(corner?.provenance?.watermark).toBe('belum dikonfirmasi pemilik');
+    expect(JSON.stringify(corner)).not.toMatch(
+      /approved|cleared|resolved|sign[- ]?off(ed)?\s*[:=]/i,
+    );
+  });
+
+  it('records the MIDV training-data license risk', () => {
+    expect(corner?.provenance?.trainingData).toMatch(/MIDV/);
+    expect(corner?.provenance?.trainingDataLicense).toMatch(/belum disign-off|belum terverifikasi/);
   });
 });
 

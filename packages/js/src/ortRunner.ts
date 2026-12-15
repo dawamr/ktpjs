@@ -30,6 +30,111 @@ export interface InferenceRunner {
   dispose(): Promise<void>;
 }
 
+/** Options for the DocAligner lcnet100 corner runner (Task 7). */
+export interface CornerRunnerOptions {
+  /** The corner model entry, resolved from the manifest (kind detection). */
+  model: ModelSpec;
+  /** Base path of the assets; the file loads from `${modelPath}detection/`. */
+  modelPath: string;
+  ortWasmPath?: string;
+  integrity: IntegrityMode;
+}
+
+/** Corner-model tensor contract: input [1,3,256,256] -> heatmap [1,4,128,128]. */
+export const CORNER_INPUT_DIMS = [1, 3, 256, 256] as const;
+export const CORNER_OUTPUT_DIMS = [1, 4, 128, 128] as const;
+
+/**
+ * Dedicated runner for the DocAligner lcnet100 fp32 corner model. Kept
+ * separate from `createOrtRunner` so the existing det/rec contract is
+ * untouched: one session, `executionProviders: ['wasm']`, `numThreads = 1`.
+ * `corners` takes `[1,3,256,256]` RGB float32 in [0,1], feeds `img`, and
+ * returns `heatmap` as `[1,4,128,128]`. Any other shape, dtype, or a
+ * non-finite value is a controlled `KtpRecognitionError` (fail closed).
+ */
+export interface CornerRunner {
+  corners(payload: RunnerPayload): Promise<RunnerPayload>;
+  dispose(): Promise<void>;
+}
+
+export async function createCornerRunner(options: CornerRunnerOptions): Promise<CornerRunner> {
+  env.wasm.numThreads = 1;
+  if (options.ortWasmPath) {
+    env.wasm.wasmPaths = options.ortWasmPath.endsWith('/')
+      ? options.ortWasmPath
+      : `${options.ortWasmPath}/`;
+  }
+  const bytes = await loadModel(options.modelPath, 'detection', options.model, options.integrity);
+  const session = await InferenceSession.create(bytes, { executionProviders: ['wasm'] });
+  return {
+    async corners(payload: RunnerPayload): Promise<RunnerPayload> {
+      const dims: number[] = [...CORNER_INPUT_DIMS];
+      if (payload.shape.length !== dims.length || payload.shape.some((d, i) => d !== dims[i])) {
+        throw new KtpRecognitionError(
+          `ortRunner(corner): expected input [${dims.join(',')}], got [${payload.shape.join(',')}]`,
+        );
+      }
+      const floatCount = dims.reduce((acc, d) => acc * d, 1);
+      if (payload.data.byteLength !== floatCount * 4) {
+        throw new KtpRecognitionError(
+          `ortRunner(corner): payload byteLength ${payload.data.byteLength} does not match ${floatCount} float32 values for dims [${dims.join(',')}]`,
+        );
+      }
+      if (payload.data.byteOffset % 4 !== 0) {
+        throw new KtpRecognitionError(
+          `ortRunner(corner): payload byteOffset ${payload.data.byteOffset} is not 4-byte aligned`,
+        );
+      }
+      let input: Tensor;
+      try {
+        input = new Tensor(
+          'float32',
+          new Float32Array(payload.data.buffer, payload.data.byteOffset, floatCount),
+          dims,
+        );
+      } catch (cause) {
+        throw new KtpRecognitionError(`ortRunner(corner): invalid input tensor: ${String(cause)}`);
+      }
+      let outputs: Record<string, Tensor>;
+      try {
+        outputs = await session.run({ img: input });
+      } catch (cause) {
+        throw new KtpRecognitionError(`ortRunner(corner): inference failed: ${String(cause)}`);
+      }
+      const out = outputs.heatmap;
+      if (out === undefined) {
+        throw new KtpRecognitionError('ortRunner(corner): missing output heatmap');
+      }
+      if (out.data.constructor !== Float32Array) {
+        throw new KtpRecognitionError(
+          `ortRunner(corner): unexpected output dtype ${String(out.data.constructor)}`,
+        );
+      }
+      const expected: number[] = [...CORNER_OUTPUT_DIMS];
+      if (out.dims.length !== expected.length || out.dims.some((d, i) => d !== expected[i])) {
+        throw new KtpRecognitionError(
+          `ortRunner(corner): heatmap output shape [${out.dims.join(',')}] does not match [${expected.join(',')}]`,
+        );
+      }
+      const data = out.data as Float32Array;
+      for (let i = 0; i < data.length; i++) {
+        if (!Number.isFinite(data[i])) {
+          throw new KtpRecognitionError(
+            `ortRunner(corner): heatmap output contains a non-finite value at index ${i}`,
+          );
+        }
+      }
+      return {
+        shape: [...out.dims],
+        data: new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)),
+      };
+    },
+    async dispose(): Promise<void> {
+      await session.release();
+    },
+  };
+}
+
 /**
  * ONNX Runtime Web runner for the spike: single-threaded WASM EP only. Loads
  * both models (strict mode verifies SHA-256), creates one session each with

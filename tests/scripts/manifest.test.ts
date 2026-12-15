@@ -84,15 +84,58 @@ describe('validateManifest', () => {
     const r = validateManifest(manifest([validEntry, { ...validEntry, file: 'other.onnx' }]));
     expect(r.ok).toBe(false);
   });
+
+  it('accepts a valid provenance block', () => {
+    const r = validateManifest(
+      manifest([
+        {
+          ...validEntry,
+          provenance: {
+            source: 'https://example.com/model',
+            licenseUrl: 'https://example.com/license',
+            watermark: 'belum dikonfirmasi pemilik',
+            trainingData: 'synthetic',
+            trainingDataLicense: 'unverified',
+          },
+        },
+      ]),
+    );
+    expect(r.ok).toBe(true);
+  });
+
+  it('rejects a provenance watermark that claims confirmation', () => {
+    const r = validateManifest(
+      manifest([
+        {
+          ...validEntry,
+          provenance: {
+            source: 'https://example.com/model',
+            licenseUrl: 'https://example.com/license',
+            watermark: 'watermark-free (confirmed)',
+            trainingData: 'synthetic',
+            trainingDataLicense: 'unverified',
+          },
+        },
+      ]),
+    );
+    expect(r.ok).toBe(false);
+  });
+
+  it('rejects a provenance block missing required keys', () => {
+    const r = validateManifest(
+      manifest([{ ...validEntry, provenance: { source: 'https://example.com/model' } }]),
+    );
+    expect(r.ok).toBe(false);
+  });
 });
 
 describe('fetch-models.mjs --dry-run', () => {
-  it('exits 0 on the committed manifest and prints "2 models"', () => {
+  it('exits 0 on the committed manifest and prints "3 models"', () => {
     const out = execFileSync('node', ['scripts/fetch-models.mjs', '--dry-run'], {
       cwd: new URL('../..', import.meta.url).pathname,
       encoding: 'utf8',
     });
-    expect(out).toMatch(/2 models/);
+    expect(out).toMatch(/3 models/);
   });
 });
 
@@ -100,8 +143,12 @@ describe('committed models/manifest.json (spike entries)', () => {
   const root = new URL('../..', import.meta.url).pathname;
   const entries = JSON.parse(readFileSync(join(root, 'models', 'manifest.json'), 'utf8')).models;
 
-  it('has exactly the two spike ids', () => {
-    expect(entries.map((e) => e.id).sort()).toEqual(['pp-ocrv6-det-small', 'pp-ocrv6-rec-small']);
+  it('has exactly the two spike ids plus the corner entry', () => {
+    expect(entries.map((e) => e.id).sort()).toEqual([
+      'docaligner-lcnet100-corners',
+      'pp-ocrv6-det-small',
+      'pp-ocrv6-rec-small',
+    ]);
   });
 
   for (const [id, prefix] of [

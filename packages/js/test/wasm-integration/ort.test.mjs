@@ -80,6 +80,56 @@ async function loadGo() {
   assert.ok(globalThis.__ktpGoReady, 'wasm entry never became ready');
 }
 
+// Task 7: real ORT forward pass of the DocAligner lcnet100 corner model.
+// Wiring/contract check only: the model must load (strict integrity), run a
+// [1,3,256,256] input, and return a finite [1,4,128,128] heatmap. This is NOT
+// an accuracy measure: a blank synthetic image has no meaningful corners.
+test('ORT E2E: corner model forward pass returns a finite [1,4,128,128] heatmap (wiring, not accuracy)', {
+  timeout: 5 * 60_000,
+}, async () => {
+  const corner = spec('docaligner-lcnet100-corners');
+  const p = path.join(MODELS_DIR, 'detection', corner.file);
+  assert.ok(fs.existsSync(p), `corner model file ${corner.file} not found`);
+  const digest = createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+  assert.equal(digest, corner.sha256, `sha256 mismatch for ${corner.file}`);
+  const server = await serve([
+    ['', MODELS_DIR],
+    ['ort/', ORT_DIST],
+  ]);
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  const { createCornerRunner } = await import('./gen/ort-runner.mjs');
+  const cornerRunner = await createCornerRunner({
+    model: corner,
+    modelPath: base,
+    ortWasmPath: process.env.KTP_ORT_WASM_PATH ?? '',
+    integrity: 'strict',
+  });
+  try {
+    // Blank image: geometry is meaningless; only shape/finite/heatmap
+    // contract is asserted.
+    const data = new Float32Array(3 * 256 * 256);
+    const out = await cornerRunner.corners({
+      shape: [1, 3, 256, 256],
+      data: new Uint8Array(data.buffer),
+    });
+    assert.deepEqual(out.shape, [1, 4, 128, 128]);
+    const heat = new Float32Array(out.data.buffer, out.data.byteOffset, 4 * 128 * 128);
+    let finite = true;
+    for (let i = 0; i < heat.length; i++) {
+      if (!Number.isFinite(heat[i])) {
+        finite = false;
+        break;
+      }
+    }
+    assert.ok(finite, 'corner heatmap contains a non-finite value');
+    log(`corner forward ok: heatmap shape [1,4,128,128], finite=${finite}`);
+  } finally {
+    await cornerRunner.dispose();
+    await new Promise((r) => server.close(r));
+  }
+  process.exit(0);
+});
+
 test('ORT E2E: regression gate - known field set ok on the clean synthetic fixture (wiring, not accuracy)', {
   timeout: 10 * 60_000,
 }, async () => {

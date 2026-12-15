@@ -101,12 +101,13 @@ describe.skipIf(!hasWasm)('ktp-go assets CLI', () => {
     expect(stdout).toContain('ktp-go-models');
 
     const manifest = JSON.parse(await readFile(join(out, 'manifest.json'), 'utf8'));
-    expect(manifest.models).toHaveLength(2);
+    expect(manifest.models).toHaveLength(3);
     // Expected files per plan: wasm pair, detection/, recognition/, ort/, manifest.json.
     const expected = [
       'ktp-core.wasm',
       'wasm_exec.js',
       'detection/PP-OCRv6_det_small.onnx',
+      'detection/lcnet100_h_e_bifpn_256_fp32.onnx',
       'recognition/PP-OCRv6_rec_small.onnx',
       'ort/ort-wasm-simd-threaded.jsep.mjs',
       'ort/ort-wasm-simd-threaded.jsep.wasm',
@@ -128,9 +129,12 @@ describe.skipIf(!hasWasm)('ktp-go assets CLI', () => {
     expect(await sha256(join(out, 'recognition/PP-OCRv6_rec_small.onnx'))).toBe(
       '6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884',
     );
-    // manifest.json is valid JSON with the two models.
+    // manifest.json is valid JSON with the three models.
     const manifestOut = JSON.parse(await readFile(join(out, 'manifest.json'), 'utf8'));
-    expect(manifestOut.models).toHaveLength(2);
+    expect(manifestOut.models).toHaveLength(3);
+    expect(await sha256(join(out, 'detection/lcnet100_h_e_bifpn_256_fp32.onnx'))).toBe(
+      'f4117b786e3a18470f3865c93f3c2bd69d9b998edd60f385574a5c665e79594e',
+    );
   });
 
   it('is idempotent: second run skips everything (no rewrites)', async () => {
@@ -140,6 +144,7 @@ describe.skipIf(!hasWasm)('ktp-go assets CLI', () => {
       'ktp-core.wasm',
       'wasm_exec.js',
       'detection/PP-OCRv6_det_small.onnx',
+      'detection/lcnet100_h_e_bifpn_256_fp32.onnx',
       'recognition/PP-OCRv6_rec_small.onnx',
       'ort/ort-wasm-simd-threaded.jsep.mjs',
       'ort/ort-wasm-simd-threaded.jsep.wasm',

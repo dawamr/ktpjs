@@ -24,6 +24,27 @@
       "license": "Apache-2.0",
       "inputSpec": "float32[N,3,48,W]",
       "outputSpec": "float32[N,T,18710]; T=W/8"
+    },
+    {
+      "id": "docaligner-lcnet100-corners",
+      "kind": "detection",
+      "version": "docaligner-1.1.1",
+      "url": "https://github.com/DocsaidLab/DocAligner/releases/download/1.1.1/lcnet100_h_e_bifpn_256_fp32.onnx",
+      "file": "lcnet100_h_e_bifpn_256_fp32.onnx",
+      "sha256": "f4117b786e3a18470f3865c93f3c2bd69d9b998edd60f385574a5c665e79594e",
+      "sizeBytes": 4767987,
+      "license": "Apache-2.0",
+      "inputSpec": "float32[1,3,256,256]; RGB [0,1]",
+      "outputSpec": "float32[1,4,128,128]; corner heatmaps TL,TR,BR,BL",
+      "provenance": {
+        "source": "https://github.com/DocsaidLab/DocAligner (release 1.1.1)",
+        "licenseUrl": "https://docsaid.org/en/licensing",
+        "licenseNote": "Official fp32 weights, Apache-2.0 per docsaid.org/en/licensing; redistribution permitted with license text and NOTICE.",
+        "watermark": "belum dikonfirmasi pemilik",
+        "trainingData": "Campuran termasuk MIDV-500/2019/2020 (riset, lisensi belum terverifikasi); SmartDoc 2015 CC BY 4.0; CORD v0 CC BY 4.0; sintetis.",
+        "trainingDataLicense": "MIDV: risiko lisensi belum disign-off. DOCSAID tidak mengklaim hak atas dataset; sign-off pemilik wajib sebelum ktp-go-models terbit.",
+        "notice": "Lihat NOTICE dan THIRD-PARTY-NOTICES di packages/models/. Tidak ada kode ktp-kit yang disalin."
+      }
     }
   ]
 }

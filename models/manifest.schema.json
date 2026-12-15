@@ -39,7 +39,25 @@
           "sizeBytes": { "type": "integer", "exclusiveMinimum": 0 },
           "license": { "type": "string", "minLength": 1 },
           "inputSpec": { "type": "string", "minLength": 1 },
-          "outputSpec": { "type": "string", "minLength": 1 }
+          "outputSpec": { "type": "string", "minLength": 1 },
+          "provenance": {
+            "type": "object",
+            "additionalProperties": { "type": "string", "minLength": 1 },
+            "required": [
+              "source",
+              "licenseUrl",
+              "watermark",
+              "trainingData",
+              "trainingDataLicense"
+            ],
+            "properties": {
+              "source": { "type": "string", "minLength": 1 },
+              "licenseUrl": { "type": "string", "minLength": 1 },
+              "watermark": { "const": "belum dikonfirmasi pemilik" },
+              "trainingData": { "type": "string", "minLength": 1 },
+              "trainingDataLicense": { "type": "string", "minLength": 1 }
+            }
+          }
         }
       }
     }

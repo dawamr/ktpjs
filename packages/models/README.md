@@ -14,6 +14,12 @@ workflow skips this package. `ktp-go` works without it.
 - `assets/detection/PP-OCRv6_det_small.onnx`, `assets/recognition/PP-OCRv6_rec_small.onnx`:
   fetched and SHA-256-verified at `prepack` by `scripts/fetch-models.mjs`
   (redirect/https rules reused from the repo script). Never committed.
+- `assets/detection/lcnet100_h_e_bifpn_256_fp32.onnx`: DocAligner lcnet100
+  fp32 corner-detection weights (official DocsaidLab 1.1.1 release,
+  Apache-2.0). Input `[1,3,256,256]`, output corner heatmap `[1,4,128,128]`.
+  Same fetch/verify path, never committed. Attribution in `NOTICE.md` and
+  `THIRD-PARTY-NOTICES`; provenance (source, SHA-256, watermark status,
+  MIDV training-data risk) is recorded in the tracked `models/manifest.json`.
 - `assets/ort/`: the exact ONNX Runtime Web 1.26.0 assets the SDK worker
   actually loads (`ort-wasm-simd-threaded.jsep.mjs` + `.wasm`, recorded from
   the HeadlessChrome ORT E2E). Never committed.
@@ -55,3 +61,10 @@ Code and the generated manifest: Apache-2.0 (same as the repo). The model
 weights keep their upstream licenses; they are **unverified** here and the
 package is publish-locked until sign-off. See `LICENSE` and
 `docs/OPEN-DECISIONS.md`.
+
+The DocAligner lcnet100 weights are Apache-2.0 per the DocsaidLab licensing
+page, but the training data includes MIDV (research datasets, license
+unverified). The watermark status is unconfirmed by the owner. Both risks
+stay open and no sign-off is claimed: see `NOTICE.md`,
+`THIRD-PARTY-NOTICES`, and the `provenance` block of the corner entry in
+`models/manifest.json`.

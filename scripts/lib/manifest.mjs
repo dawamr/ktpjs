@@ -3,6 +3,36 @@
 
 const KINDS = new Set(['detection', 'recognition']);
 const SHA256_RE = /^[0-9a-fA-F]{64}$/;
+// Task 7: optional provenance block. When present it must be a plain object
+// of strings; the unconfirmed watermark is enforced so a "cleared" claim can
+// never enter the manifest silently.
+const WATERMARK_UNCONFIRMED = 'belum dikonfirmasi pemilik';
+
+function validateProvenance(provenance, at) {
+  if (provenance === undefined) return [];
+  if (provenance === null || typeof provenance !== 'object' || Array.isArray(provenance)) {
+    return [at('"provenance", when present, must be an object')];
+  }
+  const errors = [];
+  for (const key of ['source', 'licenseUrl', 'watermark', 'trainingData', 'trainingDataLicense']) {
+    if (!isNonEmptyString(provenance[key])) {
+      errors.push(at(`"provenance.${key}" must be a non-empty string`));
+    }
+  }
+  for (const [key, value] of Object.entries(provenance)) {
+    if (!isNonEmptyString(value)) {
+      errors.push(at(`"provenance.${key}" must be a non-empty string`));
+    }
+  }
+  if (provenance.watermark !== undefined && provenance.watermark !== WATERMARK_UNCONFIRMED) {
+    errors.push(
+      at(
+        `"provenance.watermark" must be "${WATERMARK_UNCONFIRMED}" until the owner confirms otherwise (never claim sign-off)`,
+      ),
+    );
+  }
+  return errors;
+}
 const HTTPS_RE = /^https:\/\//i;
 
 function isNonEmptyString(v) {
@@ -52,6 +82,8 @@ function validateEntry(entry, index) {
   if (!Number.isSafeInteger(entry.sizeBytes) || entry.sizeBytes <= 0) {
     errors.push(at('"sizeBytes" must be a positive integer'));
   }
+
+  errors.push(...validateProvenance(entry.provenance, at));
 
   return errors;
 }

@@ -10,7 +10,7 @@ describe('loadDefaultManifest', () => {
     const manifest = await loadDefaultManifest();
     expect(manifest.schemaVersion).toBe(1);
     expect(manifest.base).toBe('/ktp-go/');
-    expect(manifest.models).toHaveLength(2);
+    expect(manifest.models).toHaveLength(3);
   });
 
   it('throws the actionable error when ktp-go-models is absent', async () => {
