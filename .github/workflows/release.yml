@@ -145,6 +145,9 @@ jobs:
               "package/dist/manifest.json",
               "package/assets/detection/PP-OCRv6_det_small.onnx",
               "package/assets/recognition/PP-OCRv6_rec_small.onnx",
+              "package/assets/detection/lcnet100_h_e_bifpn_256_fp32.onnx",
+              "package/NOTICE.md",
+              "package/THIRD-PARTY-NOTICES",
             ];
             for (const e of expect) {
               if (!files.includes(e)) { console.error("missing: " + e); process.exit(1); }
@@ -152,8 +155,8 @@ jobs:
             const ort = files.filter((f) => f.startsWith("package/assets/ort/"));
             if (ort.length === 0) { console.error("missing ORT assets"); process.exit(1); }
             const onnx = files.filter((f) => f.endsWith(".onnx"));
-            if (onnx.length !== 2) {
-              console.error("expected exactly 2 .onnx files, got: " + onnx.join(", "));
+            if (onnx.length !== 3) {
+              console.error("expected exactly 3 .onnx files, got: " + onnx.join(", "));
               process.exit(1);
             }
             console.log("ktp-go-models tarball contents OK");
