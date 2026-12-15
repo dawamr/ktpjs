@@ -16,7 +16,7 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
 | #   | Stage                                                                  | Package                                | Phase | Status                                                                                |
 | --- | ---------------------------------------------------------------------- | -------------------------------------- | ----- | ------------------------------------------------------------------------------------- |
 | 1   | Image input abstraction (decode, normalize, resize, tensor conversion) | `internal/image`                       | 2     | implemented (primitives)                                                              |
-| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | crop primitive implemented; KTP alignment not yet implemented                         |
+| 2   | Preprocessing (alignment, field-region extraction)                     | `internal/image`, `internal/detection` | 2     | crop + shallow deskew implemented; perspective alignment not yet implemented          |
 | 3   | Document detection + text-box postprocessing                           | `internal/detection`                   | 4     | spike implemented (DB postprocess + crop/resize; axis-aligned only)                   |
 | 4   | Text recognition (CTC decode)                                          | `internal/recognition`                 | 4     | spike implemented (decodes rec ONNX output; probabilities, no softmax)                |
 | 5   | Parsing (text to KTP fields)                                           | `internal/parser`                      | 2     | implemented (text lines, plus structured rows for the layout path)                    |
@@ -115,6 +115,22 @@ sign-off open. KTP alignment (stage 2) is not yet implemented.
    the result API and warning order are unchanged (no new warning codes).
    Evidence: synthetic pipeline tests only; no accuracy claim, and rotated
    photo results stay `unverified`.
+   **Deskew pass (implemented, shallow skew only).** After the orientation
+   pass picks the winning tensor, `Pipeline.Deskewer` (when set) estimates the
+   text-baseline lean from the decoded line boxes and, if the lean is
+   measurable (at least 2 degrees and inside 45), rotates the tensor about its
+   center by the opposite angle and rescans it once. The estimate is robust by
+   construction, not by luck: it takes the weighted mode of the slopes between
+   box centers of similar height (same-row pairs; a far pair is weighted by its
+   horizontal span), so a card that is a grid of rows and columns does not
+   collapse to a zero lean the way a single global line fit would. Rotation
+   keeps the canvas size and fills out-of-source samples with a constant white
+   pad, never wrapping or cropping, so text near a rotated edge survives. The
+   straightened rescan replaces the winning result only when it scores strictly
+   higher; a tie, a weak estimate, or a stage error keeps the winning result
+   untouched, and cancellation returns `CANCELLED`. This is a rotation
+   primitive: it does not model perspective, and a photo taken at an angle
+   still needs the (not yet implemented) homography stage.
 3. **Detection.** Text-box detection on the aligned card; postprocessing to
    line boxes. The Phase 4 spike uses the PP-OCRv6 small det model with
    `detection.DefaultDBParams()` (thresh 0.3, box thresh 0.5, unclip 1.6,

@@ -35,6 +35,10 @@ type Pipeline struct {
 	// legacy behavior: parser.ParseLines straight on the decoded text,
 	// geometry ignored). See Run.
 	Layout bool
+	// Deskewer is the optional shallow-skew pre-pass. When set, a weak straight
+	// pass whose decoded boxes lean is rescanned once on the straightened
+	// tensor. Nil disables deskew entirely (the straight path is unchanged).
+	Deskewer Deskewer
 }
 
 // Run executes the pipeline over an already-decoded input tensor (the
@@ -65,7 +69,7 @@ func (p Pipeline) Run(ctx context.Context, in Tensor) ktp.Result {
 		}))
 	}
 
-	result, lines, stageErr := p.runStages(ctx, in)
+	result, lines, boxes, stageErr := p.runStages(ctx, in)
 	if stageErr != nil {
 		if stageErr.kind == stageDetection {
 			return p.finish(start, p.detectorFailure(stageErr.err))
@@ -73,11 +77,13 @@ func (p Pipeline) Run(ctx context.Context, in Tensor) ktp.Result {
 		return p.finish(start, p.recognitionFailure(stageErr.err))
 	}
 
-	// Rotation is a bounded text-only fallback: a strong straight result
-	// returns immediately. Portrait tensors try quarter turns; landscape
-	// tensors try only 180 degrees. A candidate wins only on a strictly
-	// higher deterministic text score, so ties preserve the original result.
 	best, bestScore := result, orientationScore(result, lines)
+	bestInput, bestBoxes := in, boxes
+
+	// Rotation is a bounded text-only fallback: a strong result returns
+	// immediately. Portrait tensors try quarter turns; landscape tensors try
+	// only 180 degrees. A candidate wins only on a strictly higher
+	// deterministic text score, so ties preserve the original result.
 	if wantsRotation(bestScore, lines) && ctx.Err() == nil {
 		for _, degrees := range orientationCandidates(in) {
 			if err := ctx.Err(); err != nil {
@@ -87,7 +93,7 @@ func (p Pipeline) Run(ctx context.Context, in Tensor) ktp.Result {
 			if rotateErr != nil {
 				break // unsupported tensor geometry: retain the straight result
 			}
-			candidate, candidateLines, candidateErr := p.runStages(ctx, rotated)
+			candidate, candidateLines, candidateBoxes, candidateErr := p.runStages(ctx, rotated)
 			if candidateErr != nil {
 				if errors.Is(candidateErr.err, context.Canceled) || errors.Is(candidateErr.err, context.DeadlineExceeded) {
 					return p.finish(start, cancelledResult(candidateErr.err))
@@ -97,11 +103,27 @@ func (p Pipeline) Run(ctx context.Context, in Tensor) ktp.Result {
 			score := orientationScore(candidate, candidateLines)
 			if score > bestScore {
 				best, bestScore = candidate, score
+				bestInput, bestBoxes = rotated, candidateBoxes
 				if !isLowOrientationScore(score) {
 					break // a readable card: stop before trying further turns
 				}
 			}
 		}
+	}
+
+	// Deskew runs after orientation, on the winning tensor, and at most once:
+	// quarter turns pay for themselves only when the text is horizontal, so a
+	// tilted card is first turned upright and only then straightened. When the
+	// final boxes carry a measurable lean, the straightened tensor is rescanned
+	// and kept only if it scores strictly higher. The pass is a shallow-skew
+	// primitive only; it never claims to solve perspective. No boxes, no
+	// letters, a near-zero lean, or an error keeps the winning result.
+	if p.Deskewer != nil && wantsDeskew(lines, bestBoxes) && ctx.Err() == nil {
+		deskewed, _, _, err := p.deskewAndRescan(ctx, bestInput, bestBoxes, best, lines, bestScore)
+		if err != nil {
+			return p.finish(start, cancelledResult(err))
+		}
+		best = deskewed
 	}
 	return p.finish(start, best)
 }

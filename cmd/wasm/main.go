@@ -114,6 +114,9 @@ func ktpInit(this js.Value, args []js.Value) interface{} {
 			ModelVersion: modelVersion,
 			// Real runs use row reconstruction (Phase 4 layout path).
 			Layout: true,
+			// Shallow-skew deskew: one bounded rescan on a weakly-read,
+			// clearly leaning card. No perspective claim.
+			Deskewer: &detection.Deskewer{},
 		}
 		resolve.Invoke()
 	})

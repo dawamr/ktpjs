@@ -55,3 +55,13 @@ type Detector interface {
 type Recognizer interface {
 	Recognize(ctx context.Context, in Tensor) (Tensor, error)
 }
+
+// Deskewer is the optional shallow-skew pre-pass boundary. It receives the
+// input tensor and the straight pass's decoded line boxes, and returns either a
+// straightened tensor (ok=true) or the input unchanged (ok=false, meaning too
+// little angle evidence: the caller keeps its straight result). It only spins
+// the frame about its center to undo a text lean; it does not warp perspective.
+// Implemented by detection.Deskewer; nil disables the pass.
+type Deskewer interface {
+	Deskew(ctx context.Context, in Tensor, boxes []parser.Box) (Tensor, bool, error)
+}

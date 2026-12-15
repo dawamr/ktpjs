@@ -28,20 +28,22 @@ type stageError struct {
 
 // runStages executes Detect -> Recognize -> Decode -> parse for one tensor.
 // It is the single place that turns a tensor into a result, so the straight
-// pass and every rotation candidate use identical logic. A nil result with a
-// nil error cannot happen: either the result is complete or stageErr is set.
-func (p Pipeline) runStages(ctx context.Context, in Tensor) (ktp.Result, []parser.TextLine, *stageError) {
+// pass, the deskew rescan and every rotation candidate use identical logic. A
+// nil result with a nil error cannot happen: either the result is complete or
+// stageErr is set. boxes are the straight pass's line boxes (nil when the
+// detector reported no geometry); the deskew pass needs them for its angle.
+func (p Pipeline) runStages(ctx context.Context, in Tensor) (ktp.Result, []parser.TextLine, []parser.Box, *stageError) {
 	detected, boxes, err := p.Detector.Detect(ctx, in)
 	if err != nil {
-		return ktp.Result{}, nil, &stageError{kind: stageDetection, err: err}
+		return ktp.Result{}, nil, nil, &stageError{kind: stageDetection, err: err}
 	}
 	recognized, err := p.Recognizer.Recognize(ctx, detected)
 	if err != nil {
-		return ktp.Result{}, nil, &stageError{kind: stageRecognition, err: err}
+		return ktp.Result{}, nil, nil, &stageError{kind: stageRecognition, err: err}
 	}
 	lines, err := p.Decoder.Decode(ctx, recognized, boxes)
 	if err != nil {
-		return ktp.Result{}, nil, &stageError{kind: stageRecognition, err: err}
+		return ktp.Result{}, nil, nil, &stageError{kind: stageRecognition, err: err}
 	}
 
 	var result ktp.Result
@@ -59,7 +61,7 @@ func (p Pipeline) runStages(ctx context.Context, in Tensor) (ktp.Result, []parse
 	result.Warnings = append(result.Warnings, validation.AddNIKConsistencyWarnings(result.Fields)...)
 	result.Meta.ModelVersion = p.modelVersion()
 	result.Meta.Status = processingStatus(result.Fields)
-	return result, lines, nil
+	return result, lines, boxes, nil
 }
 
 // orientationScore is the deterministic, model-free text score used to rank
